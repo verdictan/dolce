@@ -29,6 +29,8 @@ final class RFBClient: @unchecked Sendable {
     private let onEvent: @Sendable (RFBEvent) -> Void
     private let zrleInflater = Inflater()
     private let zlibInflater = Inflater()
+    private let reducedColorInflater = Inflater()
+    private var motion: MotionPolicy?
     private var eventForFirstFrame: RFBEvent?
 
     init(endpoint: NWEndpoint, credentials: Credentials, onEvent: @escaping @Sendable (RFBEvent) -> Void) {
@@ -64,8 +66,17 @@ final class RFBClient: @unchecked Sendable {
         eventForFirstFrame = .connected(name: name, store)
 
         stream.send(ClientMessage.bgra32PixelFormat)
-        stream.send(ClientMessage.encodings)
-        requestFullUpdate(of: store)
+        stream.send(ClientMessage.encodings(Encoding.exactColor))
+        startUpdates(of: store)
+        motion = MotionPolicy { [stream] change in
+            switch change {
+            case .startReducedColor:
+                stream.send(ClientMessage.encodings(Encoding.reducedColor))
+            case .restoreExactColor(let area):
+                stream.send(ClientMessage.encodings(Encoding.exactColor))
+                if let area { stream.send(ClientMessage.updateRequest(area)) }
+            }
+        }
 
         while true {
             let message = try stream.readUInt8()
@@ -112,17 +123,14 @@ final class RFBClient: @unchecked Sendable {
         return (name, try FrameStore(width: width, height: height))
     }
 
-    private func requestFullUpdate(of store: FrameStore) {
-        stream.send(ClientMessage.updateRequest(incremental: false, width: store.width, height: store.height))
+    private func startUpdates(of store: FrameStore) {
+        stream.send(ClientMessage.updateRequest(store.bounds))
+        stream.send(ClientMessage.pushUpdates(of: store.bounds))
     }
 
     private func handleUpdate(_ store: inout FrameStore) throws {
         _ = try stream.readUInt8()
         let rectangleCount = try stream.readUInt16()
-
-        // Asking before decoding lets the Mac prepare the next frame one round trip earlier.
-        stream.send(ClientMessage.updateRequest(incremental: true, width: store.width, height: store.height))
-
         for _ in 0..<rectangleCount {
             let rectangle = PixelRectangle(
                 x: Int(try stream.readUInt16()), y: Int(try stream.readUInt16()),
@@ -131,7 +139,7 @@ final class RFBClient: @unchecked Sendable {
             let code = try stream.readInt32()
             guard let encoding = Encoding(rawValue: code) else { throw RFBError.corruptData("encoding \(code)") }
             switch encoding {
-            case .zrle, .zlib, .raw:
+            case .zrle, .zlib, .raw, .zlibRGB555:
                 try decodePixels(encoding, rectangle: rectangle, into: store)
             case .cursorShape:
                 try decodeCursor(rectangle)
@@ -144,7 +152,8 @@ final class RFBClient: @unchecked Sendable {
                 } else {
                     eventForFirstFrame = .desktopReplaced(store)
                 }
-                requestFullUpdate(of: store)
+                motion?.forgetArea()
+                startUpdates(of: store)
             }
         }
         guard store.presentChanges() else { return }
@@ -171,6 +180,13 @@ final class RFBClient: @unchecked Sendable {
             for row in 0..<rectangle.height {
                 store.copyRow(from: pixels, sourceRow: row, rectangle: rectangle)
             }
+        case .zlibRGB555:
+            let size = rectangle.width * rectangle.height * 2
+            let pixels = try reducedColorInflater.inflate(try readLength(), from: stream, limit: size)
+            guard pixels.count == size else { throw RFBError.corruptData("short rectangle") }
+            for row in 0..<rectangle.height {
+                store.expandRow(fromRGB555: pixels, sourceRow: row, rectangle: rectangle)
+            }
         default:
             for row in 0..<rectangle.height {
                 let line = try stream.read(rectangle.width * 4)
@@ -180,6 +196,7 @@ final class RFBClient: @unchecked Sendable {
             }
         }
         store.markChanged(rectangle)
+        motion?.received(rectangle, inReducedColor: encoding == .zlibRGB555)
     }
 
     private func decodeCursor(_ rectangle: PixelRectangle) throws {

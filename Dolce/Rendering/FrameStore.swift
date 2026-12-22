@@ -5,6 +5,15 @@ struct PixelRectangle: Sendable {
     var y: Int
     var width: Int
     var height: Int
+
+    func union(_ other: PixelRectangle) -> PixelRectangle {
+        let (left, top) = (min(x, other.x), min(y, other.y))
+        return PixelRectangle(
+            x: left, y: top,
+            width: max(x + width, other.x + other.width) - left,
+            height: max(y + height, other.y + other.height) - top
+        )
+    }
 }
 
 struct Graphics: @unchecked Sendable {
@@ -30,6 +39,8 @@ final class FrameStore: @unchecked Sendable {
     private let buffer: any MTLBuffer
     private var changes: [PixelRectangle] = []
 
+    var bounds: PixelRectangle { PixelRectangle(x: 0, y: 0, width: width, height: height) }
+
     init(width: Int, height: Int) throws {
         guard (1...Self.maximumSide).contains(width), (1...Self.maximumSide).contains(height) else {
             throw RFBError.desktopTooLarge
@@ -48,7 +59,7 @@ final class FrameStore: @unchecked Sendable {
         self.texture = texture
         pixels = buffer.contents().bindMemory(to: UInt32.self, capacity: width * height)
         // New GPU memory holds random colours. The buffer starts as black.
-        markChanged(PixelRectangle(x: 0, y: 0, width: width, height: height))
+        markChanged(bounds)
         _ = presentChanges()
     }
 
@@ -63,11 +74,22 @@ final class FrameStore: @unchecked Sendable {
         UnsafeMutableRawPointer(target).copyMemory(from: base + sourceRow * rowBytes, byteCount: rowBytes)
     }
 
+    func expandRow(fromRGB555 source: UnsafeRawBufferPointer, sourceRow: Int, rectangle: PixelRectangle) {
+        guard rectangle.width > 0, let base = source.baseAddress else { return }
+        let line = (base + sourceRow * rectangle.width * 2).assumingMemoryBound(to: UInt16.self)
+        let target = pixels + (rectangle.y + sourceRow) * width + rectangle.x
+        for column in 0..<rectangle.width {
+            let color = UInt32(UInt16(bigEndian: line[column]))
+            let high = (color & 0x7C00) << 9 | (color & 0x03E0) << 6 | (color & 0x001F) << 3
+            target[column] = 0xFF00_0000 | high | (high >> 5 & 0x0007_0707)
+        }
+    }
+
     /// Returns false when there is nothing new to show.
     func presentChanges() -> Bool {
         guard !changes.isEmpty else { return false }
         if changes.count > Self.maximumSeparateCopies {
-            changes = [PixelRectangle(x: 0, y: 0, width: width, height: height)]
+            changes = [bounds]
         }
         guard let commands = Graphics.shared.queue.makeCommandBuffer(),
               let copy = commands.makeBlitCommandEncoder() else { return false }

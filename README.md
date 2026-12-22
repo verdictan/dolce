@@ -4,13 +4,14 @@ Dolce is a VNC viewer for iPhone and iPad. It connects to the Screen Sharing ser
 
 ## Quality
 
-- Pixels are lossless, 24-bit colour. Dolce uses the ZRLE, Zlib and Raw encodings, never JPEG.
+- Pixels are lossless, 24-bit colour, never JPEG.
+- While a large area moves, Dolce uses 15-bit colour to keep the picture fast. Exact pixels replace it about 0.3 seconds after the motion ends.
 - Metal draws the desktop at the full resolution of the device. It uses exact pixels at 1:1, Catmull-Rom when you zoom in and area sampling when you zoom out.
 - The screen shows only complete updates.
 
 ## Latency
 
-- Dolce asks for the next frame before it decodes the current one. This saves one round trip per frame.
+- The Mac pushes each change immediately. Dolce does not have to ask for frames.
 - The device draws the pointer, so the pointer does not wait for the network.
 - Pixels unpack while they arrive, on their own thread, directly into memory that the GPU reads.
 - TCP sends each input event immediately, and Wi-Fi treats the traffic as interactive video.
@@ -45,6 +46,10 @@ Hardware keyboards, mice and trackpads also work. iPadOS keeps some shortcuts, s
 ## Security
 
 The login is encrypted. The standard VNC protocol does not encrypt the screen or key presses. Outside your own network, connect through a VPN. The password stays in the device Keychain.
+
+## Credits
+
+The push message and the 15-bit encoding are Apple extensions to VNC. Dolce implements them from the protocol notes of [remotex](https://github.com/andrewtheguy/remotex/blob/main/docs/apple-vnc-889.md). Apple does not document them, so a macOS update can change them.
 
 ## Licence
 
