@@ -35,6 +35,7 @@ final class RemoteDisplayView: UIView, UIKeyInput {
         super.init(frame: .zero)
         isMultipleTouchEnabled = true
         isOpaque = true
+        backgroundColor = .black
         metalLayer.device = Graphics.shared.device
         metalLayer.pixelFormat = .bgra8Unorm
         metalLayer.framebufferOnly = true

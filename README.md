@@ -12,7 +12,7 @@ Dolce is a VNC viewer for iPhone and iPad. It connects to the Screen Sharing ser
 
 - Dolce asks for the next frame before it decodes the current one. This saves one round trip per frame.
 - The device draws the pointer, so the pointer does not wait for the network.
-- Pixels decode on their own thread, directly into memory that the GPU reads.
+- Pixels unpack while they arrive, on their own thread, directly into memory that the GPU reads.
 - TCP sends each input event immediately, and Wi-Fi treats the traffic as interactive video.
 - The display runs at up to 120 Hz.
 

@@ -29,6 +29,7 @@ final class RFBClient: @unchecked Sendable {
     private let onEvent: @Sendable (RFBEvent) -> Void
     private let zrleInflater = Inflater()
     private let zlibInflater = Inflater()
+    private var eventForFirstFrame: RFBEvent?
 
     init(endpoint: NWEndpoint, credentials: Credentials, onEvent: @escaping @Sendable (RFBEvent) -> Void) {
         stream = ByteStream(endpoint: endpoint)
@@ -60,7 +61,7 @@ final class RFBClient: @unchecked Sendable {
         try logIn()
         let (name, initialStore) = try initialize()
         var store = initialStore
-        onEvent(.connected(name: name, store))
+        eventForFirstFrame = .connected(name: name, store)
 
         stream.send(ClientMessage.bgra32PixelFormat)
         stream.send(ClientMessage.encodings)
@@ -138,11 +139,20 @@ final class RFBClient: @unchecked Sendable {
                 onEvent(.cursorPosition(x: rectangle.x, y: rectangle.y))
             case .desktopSize:
                 store = try FrameStore(width: rectangle.width, height: rectangle.height)
-                onEvent(.desktopReplaced(store))
+                if case .connected(let name, _) = eventForFirstFrame {
+                    eventForFirstFrame = .connected(name: name, store)
+                } else {
+                    eventForFirstFrame = .desktopReplaced(store)
+                }
                 requestFullUpdate(of: store)
             }
         }
-        if store.presentChanges() { onEvent(.framePresented) }
+        guard store.presentChanges() else { return }
+        if let event = eventForFirstFrame {
+            eventForFirstFrame = nil
+            onEvent(event)
+        }
+        onEvent(.framePresented)
     }
 
     private func decodePixels(_ encoding: Encoding, rectangle: PixelRectangle, into store: FrameStore) throws {
@@ -151,14 +161,12 @@ final class RFBClient: @unchecked Sendable {
         }
         switch encoding {
         case .zrle:
-            let compressed = try stream.read(try readLength())
             let limit = ZRLEDecoder.inflatedLimit(width: rectangle.width, height: rectangle.height)
-            let tiles = try zrleInflater.inflate(compressed, limit: limit)
+            let tiles = try zrleInflater.inflate(try readLength(), from: stream, limit: limit)
             try ZRLEDecoder.decode(tiles, into: store, rectangle: rectangle)
         case .zlib:
-            let compressed = try stream.read(try readLength())
             let size = rectangle.width * rectangle.height * 4
-            let pixels = try zlibInflater.inflate(compressed, limit: size)
+            let pixels = try zlibInflater.inflate(try readLength(), from: stream, limit: size)
             guard pixels.count == size else { throw RFBError.corruptData("short rectangle") }
             for row in 0..<rectangle.height {
                 store.copyRow(from: pixels, sourceRow: row, rectangle: rectangle)

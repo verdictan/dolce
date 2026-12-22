@@ -106,9 +106,8 @@ final class RemoteSession: Identifiable {
         guard generation == self.generation else { return }
         switch event {
         case .connected(_, let store):
-            let isReconnection = frameStore?.width == store.width && frameStore?.height == store.height
             frameStore = store
-            if !isReconnection { pointer = CGPoint(x: store.width / 2, y: store.height / 2) }
+            if pointer == .zero { pointer = CGPoint(x: store.width / 2, y: store.height / 2) }
             phase = .connected
             display?.desktopChanged()
         case .desktopReplaced(let store):

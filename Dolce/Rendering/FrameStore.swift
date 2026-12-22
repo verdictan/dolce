@@ -47,7 +47,9 @@ final class FrameStore: @unchecked Sendable {
         self.buffer = buffer
         self.texture = texture
         pixels = buffer.contents().bindMemory(to: UInt32.self, capacity: width * height)
+        // New GPU memory holds random colours. The buffer starts as black.
         markChanged(PixelRectangle(x: 0, y: 0, width: width, height: height))
+        _ = presentChanges()
     }
 
     func markChanged(_ rectangle: PixelRectangle) {
@@ -61,6 +63,7 @@ final class FrameStore: @unchecked Sendable {
         UnsafeMutableRawPointer(target).copyMemory(from: base + sourceRow * rowBytes, byteCount: rowBytes)
     }
 
+    /// Returns false when there is nothing new to show.
     func presentChanges() -> Bool {
         guard !changes.isEmpty else { return false }
         if changes.count > Self.maximumSeparateCopies {

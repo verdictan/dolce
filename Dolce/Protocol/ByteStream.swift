@@ -77,6 +77,17 @@ final class ByteStream: @unchecked Sendable {
         return UnsafeRawBufferPointer(start: storage + head, count: count)
     }
 
+    /// Returns as soon as some bytes are there. They stay valid until the next read.
+    func readAvailable(atMost limit: Int) throws -> UnsafeRawBufferPointer {
+        if head == tail {
+            makeRoom(for: 0)
+            try receive()
+        }
+        let count = min(limit, tail - head)
+        defer { head += count }
+        return UnsafeRawBufferPointer(start: storage + head, count: count)
+    }
+
     func readUInt8() throws -> UInt8 { try read(1)[0] }
 
     func readUInt16() throws -> UInt16 {
