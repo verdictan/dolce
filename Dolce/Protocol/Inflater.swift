@@ -42,4 +42,41 @@ final class Inflater {
         }
         return UnsafeRawBufferPointer(start: output, count: needed - Int(stream.pointee.avail_out))
     }
+
+    static func inflate(_ input: UnsafeRawBufferPointer, size: Int) throws -> [UInt8] {
+        guard size > 0 else { return [] }
+        var stream = z_stream()
+        guard inflateInit_(&stream, ZLIB_VERSION, Int32(MemoryLayout<z_stream>.size)) == Z_OK else {
+            throw RFBError.corruptData("compressed data")
+        }
+        defer { inflateEnd(&stream) }
+        stream.next_in = UnsafeMutablePointer(mutating: input.bindMemory(to: UInt8.self).baseAddress)
+        stream.avail_in = UInt32(input.count)
+        return try [UInt8](unsafeUninitializedCapacity: size) { output, count in
+            stream.next_out = output.baseAddress
+            stream.avail_out = UInt32(size)
+            let status = zlib.inflate(&stream, Z_SYNC_FLUSH)
+            count = size - Int(stream.avail_out)
+            guard status == Z_OK || status == Z_STREAM_END, count == size else {
+                throw RFBError.corruptData("compressed data, code \(status)")
+            }
+        }
+    }
+}
+
+enum Deflater {
+    static func deflate(_ input: Data) throws -> Data {
+        var size = compressBound(UInt(input.count))
+        var output = Data(count: Int(size))
+        let status = output.withUnsafeMutableBytes { target in
+            input.withUnsafeBytes { source in
+                compress(
+                    target.bindMemory(to: UInt8.self).baseAddress!, &size,
+                    source.bindMemory(to: UInt8.self).baseAddress!, UInt(input.count)
+                )
+            }
+        }
+        guard status == Z_OK else { throw RFBError.corruptData("compression, code \(status)") }
+        return output.prefix(Int(size))
+    }
 }

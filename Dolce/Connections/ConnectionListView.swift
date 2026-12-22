@@ -18,7 +18,12 @@ struct ConnectionListView: View {
                     Section("My Macs") {
                         ForEach(store.macs) { mac in
                             Button { open(mac) } label: {
-                                MacRow(name: mac.name, detail: mac.address.summary)
+                                MacRow(
+                                    name: mac.name,
+                                    detail: mac.usesHighPerformance
+                                        ? String(localized: "\(mac.address.summary), High Performance")
+                                        : mac.address.summary
+                                )
                             }
                             .swipeActions {
                                 Button("Delete", systemImage: "trash", role: .destructive) { store.delete(mac) }

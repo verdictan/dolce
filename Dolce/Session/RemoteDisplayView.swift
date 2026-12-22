@@ -87,8 +87,8 @@ final class RemoteDisplayView: UIView, UIKeyInput {
     }
 
     func desktopChanged() {
-        guard let store = session.frameStore else { return }
-        let size = CGSize(width: store.width, height: store.height)
+        guard let desktop = session.desktop else { return }
+        let size = CGSize(width: desktop.width, height: desktop.height)
         if viewport.desktop != size {
             viewport.desktop = size
             viewport.reset()
@@ -107,7 +107,7 @@ final class RemoteDisplayView: UIView, UIKeyInput {
     }
 
     func colorSpaceChanged() {
-        metalLayer.colorspace = CGColorSpace(name: session.usesWideColor ? CGColorSpace.displayP3 : CGColorSpace.sRGB)
+        metalLayer.colorspace = CGColorSpace(name: session.usesWideColor || session.mac.usesHighPerformance ? CGColorSpace.displayP3 : CGColorSpace.sRGB)
         setNeedsRender()
     }
 
@@ -117,12 +117,12 @@ final class RemoteDisplayView: UIView, UIKeyInput {
     }
 
     @objc private func renderIfNeeded() {
-        guard needsRender, let store = session.frameStore, bounds.width > 0 else {
+        guard needsRender, let desktop = session.desktop, bounds.width > 0 else {
             idleFrames += 1
             if idleFrames > Self.idleFramesBeforePause { displayLink?.isPaused = true }
             return
         }
-        needsRender = !renderer.draw(store, viewport: viewport, pointer: session.pointer, on: metalLayer)
+        needsRender = !renderer.draw(desktop, viewport: viewport, pointer: session.pointer, on: metalLayer)
     }
 
     // MARK: Touch
@@ -251,7 +251,7 @@ final class RemoteDisplayView: UIView, UIKeyInput {
         if recognizer.state == .began, session.pointerMode == .touch {
             movePointer(toViewPoint: recognizer.location(in: self))
         }
-        session.scroll(by: delta)
+        session.scroll(by: delta, phase: ScrollPhase(recognizer.state))
     }
 
     @objc private func handleThreeFingerPan(_ recognizer: UIPanGestureRecognizer) {
@@ -274,7 +274,7 @@ final class RemoteDisplayView: UIView, UIKeyInput {
     }
 
     @objc private func handleWheel(_ recognizer: UIPanGestureRecognizer) {
-        session.scroll(by: takeDelta(recognizer))
+        session.scroll(by: takeDelta(recognizer), phase: ScrollPhase(recognizer.state))
     }
 
     @objc private func handleHover(_ recognizer: UIHoverGestureRecognizer) {
@@ -406,6 +406,16 @@ final class RemoteDisplayView: UIView, UIKeyInput {
             }
         }
         return didResign
+    }
+}
+
+private extension ScrollPhase {
+    init(_ state: UIGestureRecognizer.State) {
+        self = switch state {
+        case .began: .began
+        case .changed: .changed
+        default: .ended
+        }
     }
 }
 

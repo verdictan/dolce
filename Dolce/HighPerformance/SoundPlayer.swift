@@ -1,0 +1,88 @@
+import AVFoundation
+
+/// Plays the Mac's sound. The Mac mutes its own speakers during a High Performance session.
+final class SoundPlayer: @unchecked Sendable {
+    private static let framesPerPacket: AVAudioFrameCount = 480
+    private static let packetsBeforeStart = 8
+    private static let maximumQueuedPackets = 20
+
+    private let queue = DispatchQueue(label: "dolce.sound", qos: .userInteractive)
+    private let engine = AVAudioEngine()
+    private let player = AVAudioPlayerNode()
+    private let output = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 2)!
+    private let input: AVAudioFormat
+    private let converter: AVAudioConverter
+    private var waiting: [AVAudioPCMBuffer] = []
+    private var queuedPackets = 0
+    private var isStopped = false
+
+    init?() {
+        var description = AudioStreamBasicDescription(
+            mSampleRate: 48_000, mFormatID: kAudioFormatMPEG4AAC_ELD, mFormatFlags: 0, mBytesPerPacket: 0,
+            mFramesPerPacket: Self.framesPerPacket, mBytesPerFrame: 0, mChannelsPerFrame: 2, mBitsPerChannel: 0, mReserved: 0
+        )
+        guard let input = AVAudioFormat(streamDescription: &description),
+              let converter = AVAudioConverter(from: input, to: output) else { return nil }
+        self.input = input
+        self.converter = converter
+        engine.attach(player)
+        engine.connect(player, to: engine.mainMixerNode, format: output)
+    }
+
+    func play(_ packet: Data) {
+        queue.async { [self] in
+            guard !isStopped, queuedPackets < Self.maximumQueuedPackets, let sound = decode(packet), startEngine() else { return }
+            waiting.append(sound)
+            guard queuedPackets > 0 || waiting.count >= Self.packetsBeforeStart else { return }
+            for buffer in waiting {
+                queuedPackets += 1
+                player.scheduleBuffer(buffer) { [weak self] in
+                    guard let self else { return }
+                    queue.async { self.queuedPackets -= 1 }
+                }
+            }
+            waiting = []
+        }
+    }
+
+    func stop() {
+        queue.async { [self] in
+            isStopped = true
+            player.stop()
+            engine.stop()
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
+    }
+
+    private func startEngine() -> Bool {
+        if engine.isRunning { return true }
+        do {
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.playback, options: .mixWithOthers)
+            try session.setActive(true)
+            try engine.start()
+            player.play()
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    private func decode(_ packet: Data) -> AVAudioPCMBuffer? {
+        let compressed = AVAudioCompressedBuffer(format: input, packetCapacity: 1, maximumPacketSize: packet.count)
+        packet.copyBytes(to: compressed.data.assumingMemoryBound(to: UInt8.self), count: packet.count)
+        compressed.byteLength = UInt32(packet.count)
+        compressed.packetCount = 1
+        compressed.packetDescriptions?.pointee = AudioStreamPacketDescription(
+            mStartOffset: 0, mVariableFramesInPacket: 0, mDataByteSize: UInt32(packet.count)
+        )
+        guard let sound = AVAudioPCMBuffer(pcmFormat: output, frameCapacity: Self.framesPerPacket) else { return nil }
+        var isTaken = false
+        let status = converter.convert(to: sound, error: nil) { _, inputStatus in
+            inputStatus.pointee = isTaken ? .noDataNow : .haveData
+            defer { isTaken = true }
+            return isTaken ? nil : compressed
+        }
+        return status == .error || sound.frameLength == 0 ? nil : sound
+    }
+}

@@ -22,14 +22,17 @@ enum Authentication {
         throw RFBError.unsupportedLogin(offered)
     }
 
-    static func perform(_ method: Method, credentials: Credentials, stream: ByteStream) throws {
+    static func perform(_ method: Method, credentials: Credentials, stream: ByteStream) throws -> [UInt8]? {
         switch method {
-        case .vncPassword: try answerChallenge(password: credentials.password, stream: stream)
-        case .appleAccount: try exchangeAppleAccount(credentials, stream: stream)
+        case .vncPassword:
+            try answerChallenge(password: credentials.password, stream: stream)
+            return nil
+        case .appleAccount:
+            return try exchangeAppleAccount(credentials, stream: stream)
         }
     }
 
-    private static func exchangeAppleAccount(_ credentials: Credentials, stream: ByteStream) throws {
+    private static func exchangeAppleAccount(_ credentials: Credentials, stream: ByteStream) throws -> [UInt8] {
         let generator = try stream.readBytes(2)
         let keyLength = Int(try stream.readUInt16())
         guard (64...1024).contains(keyLength) else { throw RFBError.corruptData("key length \(keyLength)") }
@@ -48,6 +51,7 @@ enum Authentication {
         let key = Array(Insecure.MD5.hash(data: secret))
         let encrypted = encrypt(block, key: key, algorithm: kCCAlgorithmAES, blockSize: kCCBlockSizeAES128)
         stream.send(Data(encrypted + publicKey))
+        return key
     }
 
     private static func answerChallenge(password: String, stream: ByteStream) throws {

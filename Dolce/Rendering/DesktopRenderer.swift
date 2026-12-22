@@ -60,7 +60,7 @@ final class DesktopRenderer {
         )
     }
 
-    func draw(_ store: FrameStore, viewport: Viewport, pointer: CGPoint, on layer: CAMetalLayer) -> Bool {
+    func draw(_ desktop: any Desktop, viewport: Viewport, pointer: CGPoint, on layer: CAMetalLayer) -> Bool {
         guard let drawable = layer.nextDrawable(), let commands = Graphics.shared.queue.makeCommandBuffer() else {
             return false
         }
@@ -72,15 +72,16 @@ final class DesktopRenderer {
         guard let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { return false }
 
         encoder.setRenderPipelineState(desktopPipeline)
-        drawQuad(Quad(viewport.frame, in: viewport.screen, texelsPerPixel: 1 / viewport.scale), store.texture, encoder)
+        drawQuad(Quad(viewport.frame, in: viewport.screen, texelsPerPixel: 1 / viewport.scale), desktop.texture, encoder)
 
         if let cursorTexture {
             let position = viewport.screenPoint(pointer)
+            let scale = viewport.scale * CGFloat(cursorShape.desktopPixelsPerPixel)
             let rectangle = CGRect(
-                x: position.x - CGFloat(cursorShape.hotspotX) * viewport.scale,
-                y: position.y - CGFloat(cursorShape.hotspotY) * viewport.scale,
-                width: CGFloat(cursorShape.width) * viewport.scale,
-                height: CGFloat(cursorShape.height) * viewport.scale
+                x: position.x - CGFloat(cursorShape.hotspotX) * scale,
+                y: position.y - CGFloat(cursorShape.hotspotY) * scale,
+                width: CGFloat(cursorShape.width) * scale,
+                height: CGFloat(cursorShape.height) * scale
             )
             encoder.setRenderPipelineState(cursorPipeline)
             drawQuad(Quad(rectangle, in: viewport.screen, texelsPerPixel: 1), cursorTexture, encoder)

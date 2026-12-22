@@ -11,6 +11,11 @@ enum RFBError: LocalizedError {
     case loginFailed(String)
     case corruptData(String)
     case desktopTooLarge
+    case highPerformanceUnsupported
+    case highPerformanceInUse
+    case videoRefused(UInt32, UInt32)
+    case noVideo
+    case videoUndecodable(OSStatus)
 
     var errorDescription: String? {
         switch self {
@@ -24,6 +29,11 @@ enum RFBError: LocalizedError {
         case .loginFailed(let reason): "Login failed. Check the user name and password. \(reason)"
         case .corruptData(let detail): "The Mac sent data that Dolce cannot read (\(detail))."
         case .desktopTooLarge: "The Mac desktop is too large for this device."
+        case .highPerformanceUnsupported: "This Mac does not support High Performance. Turn it off for this Mac and connect again."
+        case .highPerformanceInUse: "Another device already uses High Performance with this Mac."
+        case .videoRefused(let type, let code): "The Mac could not start the video (\(type), \(code))."
+        case .noVideo: "The Mac's video does not arrive. A firewall or VPN probably blocks UDP ports 5900 and 5901."
+        case .videoUndecodable(let status): "This device cannot decode the Mac's video (\(status))."
         }
     }
 }

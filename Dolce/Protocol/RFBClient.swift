@@ -1,26 +1,8 @@
 import Foundation
 import Network
 
-struct CursorShape: Sendable {
-    var width: Int
-    var height: Int
-    var hotspotX: Int
-    var hotspotY: Int
-    var premultipliedBGRA: [UInt32]
-}
-
-enum RFBEvent: Sendable {
-    case connected(name: String, FrameStore)
-    case desktopReplaced(FrameStore)
-    case framePresented
-    case cursorShape(CursorShape)
-    case cursorPosition(x: Int, y: Int)
-    case clipboard(String)
-    case ended(any Error)
-}
-
 /// Decoder state belongs to the protocol thread. Send functions are safe from any thread.
-final class RFBClient: @unchecked Sendable {
+final class RFBClient: RemoteClient, @unchecked Sendable {
     private static let connectTimeout: TimeInterval = 15
     private static let maximumMessageLength = 64 << 20
 
@@ -57,14 +39,21 @@ final class RFBClient: @unchecked Sendable {
 
     func send(_ message: Data) { stream.send(message) }
 
+    func sendPointer(x: Int, y: Int, buttons: PointerButtons) {
+        stream.send(ClientMessage.pointer(x: x, y: y, buttons: buttons))
+    }
+
     private func run() throws {
         try stream.open(timeout: Self.connectTimeout)
-        try negotiateVersion()
-        try logIn()
-        let (name, initialStore) = try initialize()
-        var store = initialStore
-        eventForFirstFrame = .connected(name: name, store)
+        let handshake = Handshake(stream: stream, credentials: credentials, dialect: .standard)
+        _ = try handshake.logIn()
+        let server = try handshake.openDesktop()
+        var store = try FrameStore(width: server.width, height: server.height)
+        eventForFirstFrame = .connected(name: String(decoding: server.name, as: UTF8.self), store)
 
+        stream.send(AppleMessage.viewerInfo)
+        stream.send(AppleMessage.controlMode)
+        stream.send(AppleMessage.watchPasteboard)
         stream.send(ClientMessage.bgra32PixelFormat)
         stream.send(ClientMessage.encodings(Encoding.exactColor))
         startUpdates(of: store)
@@ -78,6 +67,7 @@ final class RFBClient: @unchecked Sendable {
             }
         }
 
+        let appleMessages = AppleMessageReader(reader: stream, send: stream.send, onEvent: onEvent)
         while true {
             let message = try stream.readUInt8()
             switch message {
@@ -85,47 +75,18 @@ final class RFBClient: @unchecked Sendable {
             case 1: try skipColorMap()
             case 2: break
             case 3: try handleClipboard()
+            case AppleMessage.miscellaneousStatus: try appleMessages.readStatus()
+            case AppleMessage.pasteboard: try appleMessages.readPasteboard()
+            case AppleMessage.drag: try appleMessages.skipDrag()
             default: throw RFBError.corruptData("message \(message)")
             }
         }
     }
 
-    private func negotiateVersion() throws {
-        let banner = String(decoding: try stream.read(12), as: UTF8.self)
-        guard banner.hasPrefix("RFB 003.") else { throw RFBError.notScreenSharing }
-        stream.send(Data("RFB 003.008\n".utf8))
-    }
-
-    private func logIn() throws {
-        let count = Int(try stream.readUInt8())
-        guard count > 0 else { throw RFBError.refused(try readText()) }
-        let offered = try stream.readBytes(count)
-        let method = try Authentication.select(from: offered, credentials: credentials)
-        stream.send(Data([method.rawValue]))
-        try Authentication.perform(method, credentials: credentials, stream: stream)
-
-        let result: UInt32
-        do {
-            result = try stream.readUInt32()
-        } catch RFBError.disconnected {
-            throw RFBError.loginFailed("")
-        }
-        guard result == 0 else { throw RFBError.loginFailed((try? readText()) ?? "") }
-    }
-
-    private func initialize() throws -> (String, FrameStore) {
-        let sharedSession: UInt8 = 1
-        stream.send(Data([sharedSession]))
-        let width = Int(try stream.readUInt16())
-        let height = Int(try stream.readUInt16())
-        _ = try stream.read(16)
-        let name = try readText()
-        return (name, try FrameStore(width: width, height: height))
-    }
-
     private func startUpdates(of store: FrameStore) {
         stream.send(ClientMessage.updateRequest(store.bounds))
-        stream.send(ClientMessage.pushUpdates(of: store.bounds))
+        // A Mac answers normal requests for a physical display late, but pushes at once.
+        stream.send(AppleMessage.pushUpdates(of: store.bounds, everyMicroseconds: 0))
     }
 
     private func handleUpdate(_ store: inout FrameStore) throws {
@@ -226,10 +187,6 @@ final class RFBClient: @unchecked Sendable {
         _ = try stream.read(3)
         let bytes = try stream.readBytes(try readLength())
         if let text = String(bytes: bytes, encoding: .isoLatin1), !text.isEmpty { onEvent(.clipboard(text)) }
-    }
-
-    private func readText() throws -> String {
-        String(decoding: try stream.read(try readLength()), as: UTF8.self)
     }
 
     private func readLength() throws -> Int {

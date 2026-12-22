@@ -2,7 +2,7 @@ import Foundation
 import Network
 
 /// Blocking reader. Only the protocol thread calls the read functions.
-final class ByteStream: @unchecked Sendable {
+final class ByteStream: ByteReader, @unchecked Sendable {
     private final class Mailbox: @unchecked Sendable {
         var data: Data?
         var error: NWError?
@@ -65,11 +65,15 @@ final class ByteStream: @unchecked Sendable {
         connection.cancel()
     }
 
+    var remoteHost: NWEndpoint.Host? {
+        guard case .hostPort(let host, _) = connection.currentPath?.remoteEndpoint else { return nil }
+        return host
+    }
+
     func send(_ data: Data) {
         connection.send(content: data, completion: .contentProcessed { _ in })
     }
 
-    /// The returned bytes stay valid until the next read.
     func read(_ count: Int) throws -> UnsafeRawBufferPointer {
         makeRoom(for: count)
         while tail - head < count { try receive() }
@@ -87,20 +91,6 @@ final class ByteStream: @unchecked Sendable {
         defer { head += count }
         return UnsafeRawBufferPointer(start: storage + head, count: count)
     }
-
-    func readUInt8() throws -> UInt8 { try read(1)[0] }
-
-    func readUInt16() throws -> UInt16 {
-        UInt16(bigEndian: try read(2).loadUnaligned(as: UInt16.self))
-    }
-
-    func readUInt32() throws -> UInt32 {
-        UInt32(bigEndian: try read(4).loadUnaligned(as: UInt32.self))
-    }
-
-    func readInt32() throws -> Int32 { Int32(bitPattern: try readUInt32()) }
-
-    func readBytes(_ count: Int) throws -> [UInt8] { Array(try read(count)) }
 
     private func makeRoom(for count: Int) {
         if head == tail { head = 0; tail = 0 }

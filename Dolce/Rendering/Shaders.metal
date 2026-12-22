@@ -71,3 +71,18 @@ fragment float4 desktopFragment(Fragment in [[stage_in]], constant Quad &quad [[
 fragment float4 cursorFragment(Fragment in [[stage_in]], texture2d<float> cursor [[texture(0)]]) {
     return cursor.sample(linearSampler, in.uv);
 }
+
+vertex float4 videoVertex(uint index [[vertex_id]]) {
+    return float4(index == 1 ? 3 : -1, index == 2 ? 3 : -1, 0, 1);
+}
+
+/// A strip can have extra rows and columns at the end, so this copies pixel by pixel and does not scale.
+fragment float4 videoFragment(float4 position [[position]], constant uint &firstRow [[buffer(0)]],
+                              texture2d<float> brightness [[texture(0)]],
+                              texture2d<float> color [[texture(1)]]) {
+    uint2 pixel = uint2(position.xy) - uint2(0, firstRow);
+    float y = brightness.read(pixel).r;
+    float2 c = color.read(pixel).rg - 128.0 / 255.0;
+    float3 bt709 = float3(y + 1.5748 * c.y, y - 0.1873 * c.x - 0.4681 * c.y, y + 1.8556 * c.x);
+    return float4(saturate(bt709), 1);
+}

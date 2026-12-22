@@ -28,7 +28,7 @@ struct Graphics: @unchecked Sendable {
 }
 
 /// The protocol thread writes `pixels`. The screen shows `texture`, which changes only when an update is complete.
-final class FrameStore: @unchecked Sendable {
+final class FrameStore: Desktop, @unchecked Sendable {
     private static let maximumSide = 16384
     private static let maximumSeparateCopies = 256
 

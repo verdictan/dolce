@@ -8,6 +8,7 @@ struct MacEditor: View {
         var port = String(SavedMac.Address.standardPort)
         var username = ""
         var password = ""
+        var usesHighPerformance = false
         var discovered: SavedMac.Address?
         var connectsAfterSaving = true
 
@@ -21,6 +22,7 @@ struct MacEditor: View {
             id = mac.id
             name = mac.name
             username = mac.username
+            usesHighPerformance = mac.usesHighPerformance
             self.password = password
             connectsAfterSaving = false
             switch mac.address {
@@ -42,7 +44,10 @@ struct MacEditor: View {
                 return nil
             }
             guard !username.isEmpty, !password.isEmpty else { return nil }
-            return SavedMac(id: id, name: name.isEmpty ? address.displayName : name, address: address, username: username)
+            return SavedMac(
+                id: id, name: name.isEmpty ? address.displayName : name, address: address, username: username,
+                usesHighPerformance: usesHighPerformance
+            )
         }
     }
 
@@ -74,7 +79,14 @@ struct MacEditor: View {
                 } header: {
                     Text("Mac Account")
                 } footer: {
-                    Text("The login is encrypted. The screen and key presses are not, so use a VPN outside your own network.")
+                    Text(draft.usesHighPerformance
+                        ? "The login, screen, sound and key presses are encrypted."
+                        : "The login is encrypted. The screen and key presses are not, so use a VPN outside your own network.")
+                }
+                Section {
+                    Toggle("High Performance", isOn: $draft.usesHighPerformance)
+                } footer: {
+                    Text("Smooth video up to 60 frames per second, with the Mac's sound. The Mac's own screen goes blank, and its windows move to a display that fits this device. Needs a Mac with Apple silicon.")
                 }
                 if let failure { Text(failure).foregroundStyle(.red) }
             }

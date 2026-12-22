@@ -1,0 +1,78 @@
+import CoreVideo
+import Metal
+
+/// The newest video picture as an RGB texture.
+final class VideoSurface: Desktop, @unchecked Sendable {
+    let size: VirtualDisplay
+    let texture: any MTLTexture
+    private let pipeline: any MTLRenderPipelineState
+    private let textureCache: CVMetalTextureCache
+
+    var width: Int { size.width }
+    var height: Int { size.height }
+
+    private struct ImagePlanes: @unchecked Sendable {
+        let image: CVPixelBuffer
+        let brightness: CVMetalTexture
+        let color: CVMetalTexture
+    }
+
+    init(_ size: VirtualDisplay) throws {
+        let device = Graphics.shared.device
+        let description = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: .bgra8Unorm, width: size.width, height: size.height, mipmapped: false
+        )
+        description.storageMode = .private
+        description.usage = [.shaderRead, .renderTarget]
+        var cache: CVMetalTextureCache?
+        CVMetalTextureCacheCreate(nil, nil, device, nil, &cache)
+        guard let texture = device.makeTexture(descriptor: description), let cache else { throw RFBError.desktopTooLarge }
+        let library = device.makeDefaultLibrary()!
+        let pipelineDescription = MTLRenderPipelineDescriptor()
+        pipelineDescription.vertexFunction = library.makeFunction(name: "videoVertex")
+        pipelineDescription.fragmentFunction = library.makeFunction(name: "videoFragment")
+        pipelineDescription.colorAttachments[0].pixelFormat = .bgra8Unorm
+        pipeline = try device.makeRenderPipelineState(descriptor: pipelineDescription)
+        self.size = size
+        self.texture = texture
+        textureCache = cache
+    }
+
+    /// Draws the changed strips over the previous picture. Later commands on the same queue see the complete result.
+    func show(_ strips: [Int: CVPixelBuffer]) -> Bool {
+        let pass = MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture = texture
+        pass.colorAttachments[0].loadAction = .load
+        pass.colorAttachments[0].storeAction = .store
+        guard let commands = Graphics.shared.queue.makeCommandBuffer(),
+              let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { return false }
+        encoder.setRenderPipelineState(pipeline)
+        var used: [ImagePlanes] = []
+        for (strip, image) in strips {
+            var firstRow = UInt32(strip * CVPixelBufferGetHeight(image))
+            let rows = min(CVPixelBufferGetHeight(image), height - Int(firstRow))
+            guard rows > 0, CVPixelBufferGetWidth(image) >= width,
+                  let brightness = plane(0, of: image, .r8Unorm), let color = plane(1, of: image, .rg8Unorm)
+            else { continue }
+            encoder.setScissorRect(MTLScissorRect(x: 0, y: Int(firstRow), width: width, height: rows))
+            encoder.setFragmentBytes(&firstRow, length: MemoryLayout<UInt32>.size, index: 0)
+            encoder.setFragmentTexture(CVMetalTextureGetTexture(brightness), index: 0)
+            encoder.setFragmentTexture(CVMetalTextureGetTexture(color), index: 1)
+            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+            used.append(ImagePlanes(image: image, brightness: brightness, color: color))
+        }
+        encoder.endEncoding()
+        commands.addCompletedHandler { [used] _ in withExtendedLifetime(used) {} }
+        commands.commit()
+        return used.count == strips.count
+    }
+
+    private func plane(_ index: Int, of image: CVPixelBuffer, _ format: MTLPixelFormat) -> CVMetalTexture? {
+        var result: CVMetalTexture?
+        CVMetalTextureCacheCreateTextureFromImage(
+            nil, textureCache, image, nil, format,
+            CVPixelBufferGetWidthOfPlane(image, index), CVPixelBufferGetHeightOfPlane(image, index), index, &result
+        )
+        return result
+    }
+}

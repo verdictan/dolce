@@ -24,27 +24,15 @@ enum ClientMessage {
         0, 0, 0,
     ])
 
-    static func encodings(_ encodings: [Encoding]) -> Data {
+    static func encodings<E: RawRepresentable<Int32>>(_ encodings: [E]) -> Data {
         var data = Data([2, 0])
         data.append(bigEndian: UInt16(encodings.count))
         for encoding in encodings { data.append(bigEndian: encoding.rawValue) }
         return data
     }
 
-    static func updateRequest(_ area: PixelRectangle) -> Data {
-        let isIncremental: UInt8 = 0
-        var data = Data([3, isIncremental])
-        data.append(area)
-        return data
-    }
-
-    /// Apple's own message. A Mac answers normal requests for a physical display late, but pushes at once.
-    static func pushUpdates(of area: PixelRectangle) -> Data {
-        let version: UInt16 = 1
-        let intervalInMicroseconds: UInt32 = 0
-        var data = Data([9, 0])
-        data.append(bigEndian: version)
-        data.append(bigEndian: intervalInMicroseconds)
+    static func updateRequest(_ area: PixelRectangle, onlyChanges: Bool = false) -> Data {
+        var data = Data([3, onlyChanges ? 1 : 0])
         data.append(area)
         return data
     }
@@ -61,14 +49,6 @@ enum ClientMessage {
         data.append(bigEndian: UInt16(clamping: y))
         return data
     }
-
-    static func clipboard(_ text: String) -> Data {
-        let body = text.data(using: .isoLatin1, allowLossyConversion: true) ?? Data()
-        var data = Data([6, 0, 0, 0])
-        data.append(bigEndian: UInt32(body.count))
-        data.append(body)
-        return data
-    }
 }
 
 struct PointerButtons: OptionSet, Sendable {
@@ -76,18 +56,12 @@ struct PointerButtons: OptionSet, Sendable {
     static let left = Self(rawValue: 1)
     static let middle = Self(rawValue: 2)
     static let right = Self(rawValue: 4)
-    static let scrollUp = Self(rawValue: 8)
-    static let scrollDown = Self(rawValue: 16)
-    static let scrollLeft = Self(rawValue: 32)
-    static let scrollRight = Self(rawValue: 64)
-}
 
-private extension Data {
-    mutating func append(_ area: PixelRectangle) {
-        for value in [area.x, area.y, area.width, area.height] { append(bigEndian: UInt16(value)) }
-    }
-
-    mutating func append<T: FixedWidthInteger>(bigEndian value: T) {
-        Swift.withUnsafeBytes(of: value.bigEndian) { append(contentsOf: $0) }
+    /// The Mac reads the middle and right bits the other way round in Apple's dialect.
+    var inAppleOrder: Self {
+        var swapped = subtracting([.middle, .right])
+        if contains(.middle) { swapped.insert(.right) }
+        if contains(.right) { swapped.insert(.middle) }
+        return swapped
     }
 }

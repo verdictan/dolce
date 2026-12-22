@@ -100,7 +100,9 @@ private struct SessionMenu: View {
                     }
                 }
                 .pickerStyle(.menu)
-                Toggle("Wide Color (P3)", systemImage: "paintpalette", isOn: $session.usesWideColor)
+                if !session.mac.usesHighPerformance {
+                    Toggle("Wide Color (P3)", systemImage: "paintpalette", isOn: $session.usesWideColor)
+                }
             }
             Button("Disconnect", systemImage: "xmark.circle", role: .destructive, action: close)
         } label: {

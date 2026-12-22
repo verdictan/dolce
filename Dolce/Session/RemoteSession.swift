@@ -30,7 +30,7 @@ final class RemoteSession: Identifiable {
         case failed(String)
     }
 
-    private static let scrollStep: CGFloat = 10
+    private static let maximumBusyRetries = 8
     private static let localPointerPriority: Duration = .milliseconds(500)
 
     let mac: SavedMac
@@ -48,17 +48,18 @@ final class RemoteSession: Identifiable {
     }
 
     @ObservationIgnored weak var display: RemoteDisplayView?
-    @ObservationIgnored private(set) var frameStore: FrameStore?
+    @ObservationIgnored private(set) var desktop: (any Desktop)?
     @ObservationIgnored private(set) var cursorShape: CursorShape?
     @ObservationIgnored private(set) var pointer = CGPoint.zero
     @ObservationIgnored private(set) var buttons: PointerButtons = []
     @ObservationIgnored private let password: String
-    @ObservationIgnored private var client: RFBClient?
+    @ObservationIgnored private var client: (any RemoteClient)?
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var heldKeys: Set<UInt32> = []
     @ObservationIgnored private var scrollRemainder = CGPoint.zero
     @ObservationIgnored private var lastLocalMove = ContinuousClock.now
     @ObservationIgnored private var isSuspended = false
+    @ObservationIgnored private var busyRetries = 0
 
     init(mac: SavedMac, password: String) {
         self.mac = mac
@@ -73,14 +74,25 @@ final class RemoteSession: Identifiable {
         disconnect()
         phase = .connecting
         let current = generation
-        let client = RFBClient(
-            endpoint: mac.address.endpoint,
-            credentials: Credentials(username: mac.username, password: password)
-        ) { [weak self] event in
+        let credentials = Credentials(username: mac.username, password: password)
+        let onEvent: @Sendable (RFBEvent) -> Void = { [weak self] event in
             DispatchQueue.main.async { self?.handle(event, generation: current) }
+        }
+        let client: any RemoteClient = if mac.usesHighPerformance {
+            HighPerformanceClient(
+                endpoint: mac.address.endpoint, credentials: credentials,
+                display: VirtualDisplay(fitting: Self.screenSize), onEvent: onEvent
+            )
+        } else {
+            RFBClient(endpoint: mac.address.endpoint, credentials: credentials, onEvent: onEvent)
         }
         self.client = client
         client.start()
+    }
+
+    private static var screenSize: CGSize {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        return scenes.first?.screen.nativeBounds.size ?? .zero
     }
 
     func disconnect() {
@@ -102,16 +114,26 @@ final class RemoteSession: Identifiable {
         connect()
     }
 
+    private func retryWhenFree() {
+        let current = generation
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            guard let self, current == generation else { return }
+            connect()
+        }
+    }
+
     private func handle(_ event: RFBEvent, generation: Int) {
         guard generation == self.generation else { return }
         switch event {
-        case .connected(_, let store):
-            frameStore = store
-            if pointer == .zero { pointer = CGPoint(x: store.width / 2, y: store.height / 2) }
+        case .connected(_, let newDesktop):
+            desktop = newDesktop
+            if pointer == .zero { pointer = CGPoint(x: newDesktop.width / 2, y: newDesktop.height / 2) }
             phase = .connected
+            busyRetries = 0
             display?.desktopChanged()
-        case .desktopReplaced(let store):
-            frameStore = store
+        case .desktopReplaced(let newDesktop):
+            desktop = newDesktop
             display?.desktopChanged()
         case .framePresented:
             display?.setNeedsRender()
@@ -124,7 +146,13 @@ final class RemoteSession: Identifiable {
             display?.pointerMoved()
         case .clipboard(let text):
             UIPasteboard.general.string = text
+        case .ended(RFBError.highPerformanceInUse) where busyRetries < Self.maximumBusyRetries:
+            // The Mac needs a few seconds to close a previous session.
+            busyRetries += 1
+            disconnect()
+            retryWhenFree()
         case .ended(let error):
+            busyRetries = 0
             disconnect()
             phase = .failed(error.localizedDescription)
         }
@@ -133,10 +161,10 @@ final class RemoteSession: Identifiable {
     // MARK: Pointer
 
     func movePointer(to point: CGPoint) {
-        guard let frameStore else { return }
+        guard let desktop else { return }
         let target = CGPoint(
-            x: min(max(point.x, 0), CGFloat(frameStore.width - 1)),
-            y: min(max(point.y, 0), CGFloat(frameStore.height - 1))
+            x: min(max(point.x, 0), CGFloat(desktop.width - 1)),
+            y: min(max(point.y, 0), CGFloat(desktop.height - 1))
         )
         lastLocalMove = .now
         guard target != pointer else { return }
@@ -158,23 +186,19 @@ final class RemoteSession: Identifiable {
         setButtons([])
     }
 
-    func scroll(by delta: CGPoint) {
+    func scroll(by delta: CGPoint, phase: ScrollPhase) {
         scrollRemainder.x += delta.x
         scrollRemainder.y += delta.y
-        emitScroll(&scrollRemainder.y, positive: .scrollUp, negative: .scrollDown)
-        emitScroll(&scrollRemainder.x, positive: .scrollLeft, negative: .scrollRight)
-    }
-
-    private func emitScroll(_ remainder: inout CGFloat, positive: PointerButtons, negative: PointerButtons) {
-        while abs(remainder) >= Self.scrollStep {
-            sendPointer(buttons.union(remainder > 0 ? positive : negative))
-            sendPointer(buttons)
-            remainder -= remainder > 0 ? Self.scrollStep : -Self.scrollStep
-        }
+        let (x, y) = (scrollRemainder.x.rounded(.towardZero), scrollRemainder.y.rounded(.towardZero))
+        guard x != 0 || y != 0 || phase == .began || phase == .ended else { return }
+        scrollRemainder = phase == .ended ? .zero : CGPoint(x: scrollRemainder.x - x, y: scrollRemainder.y - y)
+        client?.send(AppleMessage.scroll(
+            x: Int(x), y: Int(y), at: (Int(pointer.x), Int(pointer.y)), phase: phase
+        ))
     }
 
     private func sendPointer(_ buttons: PointerButtons) {
-        client?.send(ClientMessage.pointer(x: Int(pointer.x), y: Int(pointer.y), buttons: buttons))
+        client?.sendPointer(x: Int(pointer.x), y: Int(pointer.y), buttons: buttons)
     }
 
     // MARK: Keyboard
@@ -219,6 +243,6 @@ final class RemoteSession: Identifiable {
     }
 
     func sendClipboard(_ text: String) {
-        client?.send(ClientMessage.clipboard(text))
+        if let message = try? AppleMessage.clipboard(text) { client?.send(message) }
     }
 }
