@@ -4,6 +4,7 @@ struct MacEditor: View {
     private enum Field { case host, port, name, username, password }
 
     private static let maximumWidth: CGFloat = 560
+    private static let privacyPolicy = URL(string: "https://github.com/verdictan/dolce/blob/main/PRIVACY.md")!
 
     @State private var draft: Draft
     let save: (SavedMac, String) throws -> Void
@@ -44,10 +45,12 @@ struct MacEditor: View {
                     accountFields
                     screenSwitch
                     if draft.isSaved { deleteButton }
-                    NavigationLink("Acknowledgements") { AcknowledgementsView() }
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .frame(minHeight: 44)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Link("Privacy Policy", destination: Self.privacyPolicy).frame(minHeight: 44)
+                        NavigationLink("Acknowledgements") { AcknowledgementsView() }.frame(minHeight: 44)
+                    }
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
                 }
                 .padding(.horizontal, 32)
                 .padding(.vertical)
