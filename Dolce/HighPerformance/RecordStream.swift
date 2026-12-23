@@ -1,55 +1,5 @@
-import CommonCrypto
 import CryptoKit
 import Foundation
-
-struct RecordKeys {
-    static let encodedLength = 36
-    private static let blockSize = 16
-
-    let key: [UInt8]
-    let initializationVector: [UInt8]
-
-    /// The key message has a generation number, the key and the vector. The Mac encrypts the key and the vector separately.
-    init(unwrapping message: [UInt8], with loginKey: [UInt8]) {
-        let cipher = BlockCipher(.decrypt, key: loginKey, mode: .separateBlocks)
-        let plain = cipher.update(Array(message[4...]))
-        key = Array(plain.prefix(Self.blockSize))
-        initializationVector = Array(plain.suffix(Self.blockSize))
-    }
-}
-
-final class BlockCipher {
-    enum Direction { case encrypt, decrypt }
-    enum Mode { case separateBlocks, chained([UInt8]) }
-
-    private var cryptor: CCCryptorRef?
-
-    init(_ direction: Direction, key: [UInt8], mode: Mode) {
-        let operation = CCOperation(direction == .encrypt ? kCCEncrypt : kCCDecrypt)
-        let status = switch mode {
-        case .separateBlocks:
-            CCCryptorCreate(operation, CCAlgorithm(kCCAlgorithmAES), CCOptions(kCCOptionECBMode), key, key.count, nil, &cryptor)
-        case .chained(let vector):
-            CCCryptorCreate(operation, CCAlgorithm(kCCAlgorithmAES), 0, key, key.count, vector, &cryptor)
-        }
-        precondition(status == kCCSuccess)
-    }
-
-    deinit { CCCryptorRelease(cryptor) }
-
-    func update(_ input: UnsafeRawBufferPointer, into output: UnsafeMutableRawPointer) {
-        var written = 0
-        let status = CCCryptorUpdate(cryptor, input.baseAddress, input.count, output, input.count, &written)
-        precondition(status == kCCSuccess && written == input.count)
-    }
-
-    func update(_ input: [UInt8]) -> [UInt8] {
-        [UInt8](unsafeUninitializedCapacity: input.count) { output, count in
-            input.withUnsafeBytes { update($0, into: output.baseAddress!) }
-            count = input.count
-        }
-    }
-}
 
 /// The encrypted channel of Apple. Each record has a length, a body, padding and a checksum.
 final class RecordStream: ByteReader, @unchecked Sendable {

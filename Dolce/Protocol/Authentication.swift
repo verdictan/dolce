@@ -2,11 +2,6 @@ import CommonCrypto
 import CryptoKit
 import Foundation
 
-struct Credentials: Sendable {
-    var username: String
-    var password: String
-}
-
 enum Authentication {
     enum Method: UInt8 {
         case vncPassword = 2

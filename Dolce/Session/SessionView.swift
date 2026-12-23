@@ -8,9 +8,15 @@ struct SessionView: View {
 
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
+            Color.black
+                .ignoresSafeArea()
+                .accessibilityElement()
+                .accessibilityLabel("Mac screen")
+                .accessibilityDirectTouch(options: .requiresActivation)
+                .accessibilitySortPriority(1)
             RemoteDisplay(session: session)
                 .ignoresSafeArea(.container)
+                .accessibilityHidden(true)
             switch session.phase {
             case .connecting:
                 ConnectingView(mac: session.mac, cancel: close)
@@ -24,12 +30,9 @@ struct SessionView: View {
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
         .defersSystemGestures(on: .all)
-        .onAppear {
-            UIApplication.shared.isIdleTimerDisabled = true
-            session.connect()
-        }
+        .onAppear(perform: ScreenWake.begin)
         .onDisappear {
-            UIApplication.shared.isIdleTimerDisabled = false
+            ScreenWake.end()
             session.disconnect()
         }
         .onChange(of: scenePhase) { _, phase in

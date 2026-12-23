@@ -1,20 +1,5 @@
 import Foundation
 
-enum Encoding: Int32 {
-    case zlib = 6
-    case zrle = 16
-    case raw = 0
-    /// An Apple encoding: zlib data with big-endian 5-5-5 pixels.
-    case zlibRGB555 = 1002
-    case cursorShape = -239
-    case cursorPosition = -232
-    case desktopSize = -223
-
-    /// The Mac uses the first pixel encoding for all rectangles.
-    static let exactColor: [Encoding] = [.zlib, .zrle, .raw, .cursorShape, .cursorPosition, .desktopSize]
-    static let reducedColor: [Encoding] = [.zlibRGB555] + exactColor
-}
-
 enum ClientMessage {
     static let bgra32PixelFormat = Data([
         0, 0, 0, 0,
@@ -48,20 +33,5 @@ enum ClientMessage {
         data.append(bigEndian: UInt16(clamping: x))
         data.append(bigEndian: UInt16(clamping: y))
         return data
-    }
-}
-
-struct PointerButtons: OptionSet, Sendable {
-    let rawValue: UInt8
-    static let left = Self(rawValue: 1)
-    static let middle = Self(rawValue: 2)
-    static let right = Self(rawValue: 4)
-
-    /// In the Apple dialect, the Mac reads the middle bit as the right bit, and the right bit as the middle bit.
-    var inAppleOrder: Self {
-        var swapped = subtracting([.middle, .right])
-        if contains(.middle) { swapped.insert(.right) }
-        if contains(.right) { swapped.insert(.middle) }
-        return swapped
     }
 }

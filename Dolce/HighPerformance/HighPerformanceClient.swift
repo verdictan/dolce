@@ -27,6 +27,7 @@ final class HighPerformanceClient: RemoteClient, @unchecked Sendable {
 
     private static let connectTimeout: TimeInterval = 15
     private static let maximumPointerSide = 1024
+    private static let maximumPointerBytes = 8 << 20
     private static let displayConfigurationMessage = 0x1D
     private static let onePixel = PixelRectangle(x: 0, y: 0, width: 1, height: 1)
     private static let idlePushInterval: UInt32 = 1_000_000
@@ -212,7 +213,9 @@ final class HighPerformanceClient: RemoteClient, @unchecked Sendable {
 
     private func decodePointer(_ records: RecordStream, hotspot: (Int, Int), size: (Int, Int)) throws {
         let identifier = try records.readUInt32()
-        let compressed = try records.read(Int(try records.readUInt32()))
+        let length = Int(try records.readUInt32())
+        guard length <= Self.maximumPointerBytes else { throw RFBError.corruptData("pointer length \(length)") }
+        let compressed = try records.read(length)
         if !compressed.isEmpty {
             let (width, height) = size
             guard width <= Self.maximumPointerSide, height <= Self.maximumPointerSide else {

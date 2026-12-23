@@ -1,12 +1,4 @@
-import SwiftUI
 import UIKit
-
-struct RemoteDisplay: UIViewRepresentable {
-    let session: RemoteSession
-
-    func makeUIView(context: Context) -> RemoteDisplayView { RemoteDisplayView(session: session) }
-    func updateUIView(_ view: RemoteDisplayView, context: Context) {}
-}
 
 final class RemoteDisplayView: UIView, UIKeyInput {
     override class var layerClass: AnyClass { CAMetalLayer.self }
@@ -66,6 +58,7 @@ final class RemoteDisplayView: UIView, UIKeyInput {
         link.add(to: .main, forMode: .common)
         displayLink = link
         becomeFirstResponder()
+        Task { [session] in session.start() }
     }
 
     override func layoutSubviews() {
@@ -402,20 +395,10 @@ final class RemoteDisplayView: UIView, UIKeyInput {
         if didResign {
             releaseHardwareKeys()
             if session.isKeyboardVisible, window != nil {
-                DispatchQueue.main.async { [session] in session.isKeyboardVisible = false }
+                Task { [session] in session.isKeyboardVisible = false }
             }
         }
         return didResign
-    }
-}
-
-private extension ScrollPhase {
-    init(_ state: UIGestureRecognizer.State) {
-        self = switch state {
-        case .began: .began
-        case .changed: .changed
-        default: .ended
-        }
     }
 }
 
@@ -434,5 +417,15 @@ extension RemoteDisplayView: UIGestureRecognizerDelegate {
 extension RemoteDisplayView: UIPointerInteractionDelegate {
     func pointerInteraction(_ interaction: UIPointerInteraction, styleFor region: UIPointerRegion) -> UIPointerStyle? {
         .hidden()
+    }
+}
+
+private extension ScrollPhase {
+    init(_ state: UIGestureRecognizer.State) {
+        self = switch state {
+        case .began: .began
+        case .changed: .changed
+        default: .ended
+        }
     }
 }

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ShortcutsMenu: View {
     let session: RemoteSession
+    @State private var failure: String?
 
     var body: some View {
         Menu {
@@ -9,15 +10,30 @@ struct ShortcutsMenu: View {
             shortcut("Mission Control", "rectangle.3.group", Keysym.up, [.control])
             shortcut("Previous App", "square.on.square", Keysym.tab, [.command])
             Divider()
-            Button("Copy Clipboard to Mac", systemImage: "document.on.clipboard") {
-                if let text = UIPasteboard.general.string { session.sendClipboard(text) }
-            }
+            Button("Copy Clipboard to Mac", systemImage: "document.on.clipboard", action: copyClipboard)
             Divider()
             shortcut("Lock Mac", "lock", 0x71, [.control, .command])
         } label: {
             GlassKeyLabel(title: "Mac Shortcuts", symbolName: "macwindow.on.rectangle")
         }
         .buttonStyle(.plain)
+        .alert("Cannot Copy", item: $failure) { _ in
+            Button("OK") {}
+        } message: {
+            Text($0)
+        }
+    }
+
+    private func copyClipboard() {
+        guard let text = UIPasteboard.general.string else {
+            failure = String(localized: "Dolce did not get text from the clipboard of this device.")
+            return
+        }
+        do {
+            try session.sendClipboard(text)
+        } catch {
+            failure = error.localizedDescription
+        }
     }
 
     private func shortcut(

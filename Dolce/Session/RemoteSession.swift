@@ -33,6 +33,8 @@ final class RemoteSession: Identifiable {
     @ObservationIgnored private(set) var buttons: PointerButtons = []
     @ObservationIgnored private let password: String
     @ObservationIgnored private var client: (any RemoteClient)?
+    @ObservationIgnored private var events: Task<Void, Never>?
+    @ObservationIgnored private var hasStarted = false
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var heldKeys: Set<UInt32> = []
     @ObservationIgnored private var scrollRemainder = CGPoint.zero
@@ -49,33 +51,36 @@ final class RemoteSession: Identifiable {
         usesWideColor = !defaults.bool(forKey: "usesStandardColor")
     }
 
+    func start() {
+        guard !hasStarted else { return }
+        hasStarted = true
+        connect()
+    }
+
     func connect() {
+        guard let window = display?.window, let screen = window.windowScene?.screen else { return }
         disconnect()
         phase = .connecting
         let current = generation
         let credentials = Credentials(username: mac.username, password: password)
-        let onEvent: @Sendable (RFBEvent) -> Void = { [weak self] event in
-            DispatchQueue.main.async { self?.handle(event, generation: current) }
-        }
+        let (stream, continuation) = AsyncStream.makeStream(of: RFBEvent.self)
+        let onEvent: @Sendable (RFBEvent) -> Void = { continuation.yield($0) }
+        let windowPixels = window.bounds.size.applying(CGAffineTransform(scaleX: screen.nativeScale, y: screen.nativeScale))
         let client: any RemoteClient = if mac.usesHighPerformance {
             HighPerformanceClient(
                 endpoint: mac.address.endpoint, credentials: credentials,
-                display: VirtualDisplay(fitting: Self.screenSize),
-                refreshRate: Self.screenRefreshRate, onEvent: onEvent
+                display: VirtualDisplay(fitting: windowPixels),
+                refreshRate: max(60, screen.maximumFramesPerSecond), onEvent: onEvent
             )
         } else {
             RFBClient(endpoint: mac.address.endpoint, credentials: credentials, onEvent: onEvent)
         }
         self.client = client
+        events = Task { [weak self] in
+            for await event in stream { self?.handle(event, generation: current) }
+        }
         client.start()
     }
-
-    private static var screen: UIScreen? {
-        UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen }.first
-    }
-
-    private static var screenSize: CGSize { screen?.nativeBounds.size ?? .zero }
-    private static var screenRefreshRate: Int { max(60, screen?.maximumFramesPerSecond ?? 0) }
 
     func disconnect() {
         generation += 1
@@ -83,6 +88,8 @@ final class RemoteSession: Identifiable {
         setButtons([])
         client?.stop()
         client = nil
+        events?.cancel()
+        events = nil
     }
 
     func suspend() {
@@ -224,7 +231,7 @@ final class RemoteSession: Identifiable {
         stickyModifiers = []
     }
 
-    func sendClipboard(_ text: String) {
-        if let message = try? AppleMessage.clipboard(text) { client?.send(message) }
+    func sendClipboard(_ text: String) throws {
+        client?.send(try AppleMessage.clipboard(text))
     }
 }

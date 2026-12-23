@@ -4,6 +4,7 @@ struct OptionsMenu: View {
     @Bindable var session: RemoteSession
     @Binding var corner: ControlsCorner
     let showGestures: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Menu {
@@ -22,7 +23,7 @@ struct OptionsMenu: View {
                 Toggle("Wide Color (P3)", systemImage: "paintpalette", isOn: $session.usesWideColor)
             }
             Button("Move Controls", systemImage: "arrow.up.left.and.arrow.down.right") {
-                withAnimation(.snappy) { corner = corner.next }
+                withAnimation(reduceMotion ? nil : .snappy) { corner = corner.next }
             }
         } label: {
             GlassKeyLabel(title: "Options", symbolName: "slider.horizontal.3")

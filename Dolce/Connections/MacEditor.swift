@@ -1,64 +1,22 @@
 import SwiftUI
 
 struct MacEditor: View {
-    struct Draft: Identifiable {
-        let id: UUID
-        var name = ""
-        var host = ""
-        var port = String(SavedMac.Address.standardPort)
-        var username = ""
-        var password = ""
-        var mode = ConnectionMode.standard
-        var discovered: SavedMac.Address?
-        var connectsAfterSaving = true
-
-        init(address: SavedMac.Address? = nil) {
-            id = UUID()
-            discovered = address
-            name = address?.displayName ?? ""
-        }
-
-        init(mac: SavedMac, password: String, connectsAfterSaving: Bool) {
-            id = mac.id
-            name = mac.name
-            username = mac.username
-            mode = mac.mode
-            self.password = password
-            self.connectsAfterSaving = connectsAfterSaving
-            switch mac.address {
-            case .bonjour: discovered = mac.address
-            case .host(let host, let port):
-                self.host = host
-                self.port = String(port)
-            }
-        }
-
-        var mac: SavedMac? {
-            let host = host.trimmingCharacters(in: .whitespacesAndNewlines)
-            let address: SavedMac.Address
-            if let discovered {
-                address = discovered
-            } else if !host.isEmpty, let port = UInt16(port), port > 0 {
-                address = .host(host, port: port)
-            } else {
-                return nil
-            }
-            guard !username.isEmpty, !password.isEmpty else { return nil }
-            return SavedMac(
-                id: id, name: name.isEmpty ? address.displayName : name, address: address, username: username,
-                usesHighPerformance: mode == .highPerformance
-            )
-        }
-    }
-
     private enum Field { case name, host, port, username, password }
 
-    @State var draft: Draft
+    @State private var draft: Draft
     let save: (SavedMac, String) throws -> Void
     let onSaved: (SavedMac) -> Void
     @Environment(\.dismiss) private var dismiss
     @FocusState private var focus: Field?
     @State private var failure: String?
+
+    init(
+        draft: Draft, save: @escaping (SavedMac, String) throws -> Void, onSaved: @escaping (SavedMac) -> Void
+    ) {
+        _draft = State(initialValue: draft)
+        self.save = save
+        self.onSaved = onSaved
+    }
 
     var body: some View {
         NavigationStack {
@@ -122,8 +80,8 @@ struct MacEditor: View {
                     Button(draft.connectsAfterSaving ? "Connect" : "Save", action: submit).disabled(draft.mac == nil)
                 }
             }
-            .alert("Cannot Save", isPresented: .constant(failure != nil), presenting: failure) { _ in
-                Button("OK") { failure = nil }
+            .alert("Cannot Save", item: $failure) { _ in
+                Button("OK") {}
             } message: {
                 Text($0)
             }

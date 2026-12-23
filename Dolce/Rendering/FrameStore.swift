@@ -1,35 +1,7 @@
 import Metal
 
-struct PixelRectangle: Sendable {
-    var x: Int
-    var y: Int
-    var width: Int
-    var height: Int
-
-    func union(_ other: PixelRectangle) -> PixelRectangle {
-        let (left, top) = (min(x, other.x), min(y, other.y))
-        return PixelRectangle(
-            x: left, y: top,
-            width: max(x + width, other.x + other.width) - left,
-            height: max(y + height, other.y + other.height) - top
-        )
-    }
-}
-
-struct Graphics: @unchecked Sendable {
-    static let shared = Graphics()
-    let device: any MTLDevice
-    let queue: any MTLCommandQueue
-
-    private init() {
-        device = MTLCreateSystemDefaultDevice()!
-        queue = device.makeCommandQueue()!
-    }
-}
-
 /// The protocol thread writes `pixels`. The screen shows `texture`, which changes only when an update is complete.
 final class FrameStore: Desktop, @unchecked Sendable {
-    private static let maximumSide = 16384
     private static let maximumSeparateCopies = 256
 
     let width: Int
@@ -42,7 +14,7 @@ final class FrameStore: Desktop, @unchecked Sendable {
     var bounds: PixelRectangle { PixelRectangle(x: 0, y: 0, width: width, height: height) }
 
     init(width: Int, height: Int) throws {
-        guard (1...Self.maximumSide).contains(width), (1...Self.maximumSide).contains(height) else {
+        guard Graphics.textureSides.contains(width), Graphics.textureSides.contains(height) else {
             throw RFBError.desktopTooLarge
         }
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(

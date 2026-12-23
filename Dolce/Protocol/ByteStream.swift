@@ -55,10 +55,10 @@ final class ByteStream: ByteReader, @unchecked Sendable {
         let error = queue.sync { mailbox.error }
         queue.async { [connection] in connection.stateUpdateHandler = nil }
         if case .posix(.ECONNREFUSED) = error {
-            throw RFBError.unreachable("Turn on Screen Sharing in System Settings > General > Sharing.")
+            throw RFBError.unreachable(String(localized: "Turn on Screen Sharing in System Settings > General > Sharing."))
         }
         if error != nil {
-            throw RFBError.unreachable("Make sure that the address is correct and that the Mac is on.")
+            throw RFBError.unreachable(String(localized: "Make sure that the address is correct and that the Mac is on."))
         }
         if result == .timedOut { throw RFBError.timedOut }
     }

@@ -24,9 +24,9 @@ struct VirtualDisplay: Equatable, Sendable {
         self.height = height
     }
 
-    /// Uses the exact pixels of the screen if the Mac permits that size.
-    init(fitting screen: CGSize) {
-        let (long, short) = (max(screen.width, screen.height), min(screen.width, screen.height))
+    /// Uses the exact pixels of the window if the Mac permits that size.
+    init(fitting window: CGSize) {
+        let (long, short) = (max(window.width, window.height), min(window.width, window.height))
         let minimum = CGSize(
             width: Self.minimumPoints.width * CGFloat(Self.density),
             height: Self.minimumPoints.height * CGFloat(Self.density)
@@ -76,18 +76,5 @@ struct VirtualDisplay: Equatable, Sendable {
         var message = Data([0x1D, 0])
         message.append(bigEndian: UInt16(body.count))
         return message + body
-    }
-}
-
-struct DisplayLayout {
-    let size: VirtualDisplay
-    let isVirtual: Bool
-
-    init(_ payload: [UInt8]) throws {
-        guard payload.count >= 20 else { throw RFBError.corruptData("display layout") }
-        size = VirtualDisplay(
-            width: Int(payload.bigEndian(at: 6, as: UInt16.self)), height: Int(payload.bigEndian(at: 8, as: UInt16.self))
-        )
-        isVirtual = payload.bigEndian(at: 14, as: UInt32.self) & 1 == 1
     }
 }

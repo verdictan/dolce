@@ -1,11 +1,12 @@
 import SwiftUI
 
 struct ConnectionListView: View {
-    @State private var store = MacStore()
+    let store: MacStore
     @State private var browser = MacBrowser()
     @State private var editor: MacEditor.Draft?
     @State private var session: RemoteSession?
     @State private var macToRepair: SavedMac?
+    @State private var failure: String?
     @Environment(\.scenePhase) private var scenePhase
 
     private var newNearby: [SavedMac.Address] {
@@ -14,52 +15,63 @@ struct ConnectionListView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                if !store.macs.isEmpty {
-                    Section("My Macs") {
-                        ForEach(store.macs) { mac in
-                            SavedMacRow(mac: mac) {
-                                open(mac)
-                            } edit: {
-                                edit(mac)
-                            } delete: {
-                                store.delete(mac)
-                            }
-                        }
-                    }
-                }
-                if !newNearby.isEmpty {
-                    Section("On This Network") {
-                        ForEach(newNearby, id: \.self) { address in
-                            Button { editor = MacEditor.Draft(address: address) } label: {
-                                LabeledContent {
-                                    Text("Set Up").foregroundStyle(.tint)
-                                } label: {
-                                    Label {
-                                        Text(address.displayName).font(.headline)
-                                    } icon: {
-                                        Image(systemName: "macbook").foregroundStyle(.tint)
+            Group {
+                if store.isUnreadable {
+                    UnreadableMacsView(delete: deleteUnreadableList)
+                } else {
+                    List {
+                        if !store.macs.isEmpty {
+                            Section("My Macs") {
+                                ForEach(store.macs) { mac in
+                                    SavedMacRow(mac: mac) {
+                                        open(mac)
+                                    } edit: {
+                                        edit(mac)
+                                    } delete: {
+                                        delete(mac)
                                     }
                                 }
                             }
-                            .foregroundStyle(.primary)
+                        }
+                        if !newNearby.isEmpty {
+                            Section("On This Network") {
+                                ForEach(newNearby, id: \.self) { address in
+                                    Button { editor = MacEditor.Draft(address: address) } label: {
+                                        LabeledContent {
+                                            Text("Set Up").foregroundStyle(.tint)
+                                        } label: {
+                                            Label {
+                                                Text(address.displayName).font(.headline)
+                                            } icon: {
+                                                Image(systemName: "macbook").foregroundStyle(.tint)
+                                            }
+                                        }
+                                    }
+                                    .foregroundStyle(.primary)
+                                }
+                            }
+                        }
+                        if !store.macs.isEmpty, newNearby.isEmpty, browser.isBlocked {
+                            Section { LocalNetworkLink() }
                         }
                     }
-                }
-                if !store.macs.isEmpty, newNearby.isEmpty, browser.isBlocked {
-                    Section { LocalNetworkLink() }
-                }
-            }
-            .overlay {
-                if store.macs.isEmpty, newNearby.isEmpty {
-                    NoMacsView(isBlocked: browser.isBlocked) { editor = MacEditor.Draft() }
+                    .overlay {
+                        if store.macs.isEmpty, newNearby.isEmpty {
+                            NoMacsView(isBlocked: browser.isBlocked) { editor = MacEditor.Draft() }
+                        }
+                    }
+                    .animation(.default, value: newNearby)
                 }
             }
-            .animation(.default, value: newNearby)
             .navigationTitle("Macs")
             .toolbar {
-                Button("Add Mac", systemImage: "plus") { editor = MacEditor.Draft() }
+                Button("Add Mac", systemImage: "plus") { editor = MacEditor.Draft() }.disabled(store.isUnreadable)
             }
+        }
+        .alert("Cannot Delete", item: $failure) { _ in
+            Button("OK") {}
+        } message: {
+            Text($0)
         }
         .sheet(item: $editor) { draft in
             MacEditor(draft: draft) { mac, password in
@@ -90,6 +102,22 @@ struct ConnectionListView: View {
         editor = MacEditor.Draft(
             mac: mac, password: PasswordVault.password(for: mac.id) ?? "", connectsAfterSaving: connectsAfterSaving
         )
+    }
+
+    private func delete(_ mac: SavedMac) {
+        do {
+            try store.delete(mac)
+        } catch {
+            failure = error.localizedDescription
+        }
+    }
+
+    private func deleteUnreadableList() {
+        do {
+            try store.deleteUnreadableList()
+        } catch {
+            failure = error.localizedDescription
+        }
     }
 
     private func repairMac() {

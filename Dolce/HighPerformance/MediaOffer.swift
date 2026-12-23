@@ -1,18 +1,5 @@
 import Foundation
 
-/// The master keys and stream numbers that one session uses for video or sound.
-struct MediaLeg: Sendable {
-    static let masterKeyLength = 46
-
-    let toMac = randomKey()
-    let fromMac = randomKey()
-    let source = UInt32.random(in: 1 ... .max)
-
-    private static func randomKey() -> [UInt8] {
-        (0..<masterKeyLength).map { _ in UInt8.random(in: .min ... .max) }
-    }
-}
-
 /// The same offer that the Apple viewer sends to AVConference on the Mac.
 struct MediaOffer: Sendable {
     let video = MediaLeg()
@@ -144,51 +131,5 @@ struct MediaOffer: Sendable {
         buffer.add(13, trailer)
         buffer.add(14, 2)
         buffer.add(16, 0)
-    }
-}
-
-struct ProtocolBuffer {
-    private(set) var data = Data()
-
-    init(_ build: (inout Self) -> Void) { build(&self) }
-
-    mutating func add(_ field: UInt64, _ value: UInt64) {
-        appendNumber(field << 3)
-        appendNumber(value)
-    }
-
-    mutating func add(_ field: UInt64, _ text: String) { add(field, Data(text.utf8)) }
-    mutating func add(_ field: UInt64, _ message: ProtocolBuffer) { add(field, message.data) }
-
-    private mutating func add(_ field: UInt64, _ bytes: Data) {
-        appendNumber(field << 3 | 2)
-        appendNumber(UInt64(bytes.count))
-        data.append(bytes)
-    }
-
-    private mutating func appendNumber(_ number: UInt64) {
-        var rest = number
-        while rest >= 0x80 {
-            data.append(UInt8(truncatingIfNeeded: rest) | 0x80)
-            rest >>= 7
-        }
-        data.append(UInt8(rest))
-    }
-}
-
-enum MediaReply {
-    case ports(sound: UInt16, video: UInt16)
-    case answer
-    case failure(type: UInt32, code: UInt32)
-    case unknown
-
-    init(_ body: [UInt8]) throws {
-        guard body.count >= 8 else { throw RFBError.corruptData("media reply") }
-        switch body.bigEndian(at: 0, as: UInt16.self) {
-        case 1 where body.count >= 36: self = .ports(sound: body.bigEndian(at: 8), video: body.bigEndian(at: 14))
-        case 2: self = .answer
-        case 3 where body.count >= 16: self = .failure(type: body.bigEndian(at: 8), code: body.bigEndian(at: 12))
-        default: self = .unknown
-        }
     }
 }

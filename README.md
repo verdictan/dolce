@@ -48,7 +48,7 @@ Dolce keeps the Mac in the list. To connect again, tap the Mac. To change its da
 | Picture | Exact, but with fewer colors during motion | HEVC video with full color data (4:4:4) |
 | Frame rate | The VNC server of the Mac sets the rate | A maximum of 120 frames per second |
 | Mac screen | Stays on | Goes blank |
-| Mac windows | Stay on the Mac screen | Move to a virtual display with the size of your screen |
+| Mac windows | Stay on the Mac screen | Move to a virtual display with the size of the Dolce window when you connect |
 | Sound | Stays on the Mac | Comes from your device |
 | Encrypted data | Login | Login, screen, sound and input |
 | Mac | All Macs with Screen Sharing | Macs with Apple silicon |

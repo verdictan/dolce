@@ -31,7 +31,7 @@ final class SoundPlayer: @unchecked Sendable {
 
     func play(_ packet: Data) {
         queue.async { [self] in
-            guard !isStopped, queuedPackets < Self.maximumQueuedPackets, let sound = decode(packet), startEngine() else { return }
+            guard !isStopped, startEngine(), queuedPackets < Self.maximumQueuedPackets, let sound = decode(packet) else { return }
             waiting.append(sound)
             guard queuedPackets > 0 || waiting.count >= Self.packetsBeforeStart else { return }
             for buffer in waiting {

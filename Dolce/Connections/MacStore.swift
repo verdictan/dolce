@@ -5,26 +5,41 @@ import Observation
 @Observable
 final class MacStore {
     private static let key = "savedMacs"
-    private(set) var macs: [SavedMac]
+    private(set) var macs: [SavedMac] = []
+    private(set) var isUnreadable = false
 
     init() {
-        macs = UserDefaults.standard.data(forKey: Self.key)
-            .flatMap { try? JSONDecoder().decode([SavedMac].self, from: $0) } ?? []
+        guard let data = UserDefaults.standard.data(forKey: Self.key) else { return }
+        do {
+            macs = try JSONDecoder().decode([SavedMac].self, from: data)
+        } catch {
+            isUnreadable = true
+        }
+    }
+
+    func deleteUnreadableList() throws {
+        try PasswordVault.deleteAll()
+        UserDefaults.standard.removeObject(forKey: Self.key)
+        isUnreadable = false
     }
 
     func save(_ mac: SavedMac, password: String) throws {
+        var updated = macs
+        if let index = updated.firstIndex(where: { $0.id == mac.id }) { updated[index] = mac } else { updated.append(mac) }
+        let data = try JSONEncoder().encode(updated)
         try PasswordVault.save(password, for: mac.id)
-        if let index = macs.firstIndex(where: { $0.id == mac.id }) { macs[index] = mac } else { macs.append(mac) }
-        persist()
+        commit(updated, data)
     }
 
-    func delete(_ mac: SavedMac) {
-        PasswordVault.delete(for: mac.id)
-        macs.removeAll { $0.id == mac.id }
-        persist()
+    func delete(_ mac: SavedMac) throws {
+        let updated = macs.filter { $0.id != mac.id }
+        let data = try JSONEncoder().encode(updated)
+        try PasswordVault.delete(for: mac.id)
+        commit(updated, data)
     }
 
-    private func persist() {
-        UserDefaults.standard.set(try? JSONEncoder().encode(macs), forKey: Self.key)
+    private func commit(_ updated: [SavedMac], _ data: Data) {
+        macs = updated
+        UserDefaults.standard.set(data, forKey: Self.key)
     }
 }

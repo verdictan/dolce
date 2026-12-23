@@ -19,21 +19,21 @@ enum RFBError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .unreachable(let reason): "Cannot connect to the Mac. \(reason)"
-        case .timedOut: "The Mac did not answer. Make sure that the Mac is on, is not in sleep, and is on the same network."
-        case .disconnected: "The Mac stopped the connection."
-        case .notScreenSharing: "The device at this address does not have Screen Sharing."
-        case .refused(let reason): "The Mac refused the connection. \(reason)"
-        case .unsupportedLogin(let types): "Dolce cannot use the login methods of this Mac (\(types.map(String.init).joined(separator: ", ")))."
-        case .usernameRequired: "Type the user name of an account on the Mac."
-        case .loginFailed(let reason): "The Mac did not accept the login. Make sure that the user name and the password are correct. \(reason)"
-        case .corruptData(let detail): "The Mac sent data that Dolce cannot read (\(detail))."
-        case .desktopTooLarge: "The Mac desktop is too large for this device."
-        case .highPerformanceUnsupported: "This Mac does not have High Performance mode. Edit the Mac and select Standard mode."
-        case .highPerformanceInUse: "A different device uses High Performance mode with this Mac."
-        case .videoRefused(let type, let code): "The Mac could not start the video (\(type), \(code))."
-        case .noVideo: "The video from the Mac does not arrive. Make sure that a firewall or a VPN does not block UDP ports 5900 and 5901."
-        case .videoUndecodable(let status): "This device cannot decode the video from the Mac (\(status))."
+        case .unreachable(let reason): String(localized: "Cannot connect to the Mac. \(reason)")
+        case .timedOut: String(localized: "The Mac did not answer. Make sure that the Mac is on, is not in sleep, and is on the same network.")
+        case .disconnected: String(localized: "The Mac stopped the connection.")
+        case .notScreenSharing: String(localized: "The device at this address does not have Screen Sharing.")
+        case .refused(let reason): String(localized: "The Mac refused the connection. \(reason)")
+        case .unsupportedLogin(let types): String(localized: "Dolce cannot use the login methods of this Mac (\(types.map(String.init).formatted(.list(type: .and)))).")
+        case .usernameRequired: String(localized: "Type the user name of an account on the Mac.")
+        case .loginFailed(let reason): String(localized: "The Mac did not accept the login. Make sure that the user name and the password are correct. \(reason)")
+        case .corruptData(let detail): String(localized: "The Mac sent data that Dolce cannot read (\(detail)).")
+        case .desktopTooLarge: String(localized: "The Mac desktop is too large for this device.")
+        case .highPerformanceUnsupported: String(localized: "This Mac does not have High Performance mode. Edit the Mac and select Standard mode.")
+        case .highPerformanceInUse: String(localized: "A different device uses High Performance mode with this Mac.")
+        case .videoRefused(let type, let code): String(localized: "The Mac could not start the video (\(String(type)), \(String(code))).")
+        case .noVideo: String(localized: "The video from the Mac does not arrive. Make sure that a firewall or a VPN does not block UDP ports 5900 and 5901.")
+        case .videoUndecodable(let status): String(localized: "This device cannot decode the video from the Mac (\(String(status))).")
         }
     }
 }

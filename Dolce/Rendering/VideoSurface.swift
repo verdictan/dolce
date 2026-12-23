@@ -18,6 +18,9 @@ final class VideoSurface: Desktop, @unchecked Sendable {
     }
 
     init(_ size: VirtualDisplay) throws {
+        guard Graphics.textureSides.contains(size.width), Graphics.textureSides.contains(size.height) else {
+            throw RFBError.desktopTooLarge
+        }
         let device = Graphics.shared.device
         let description = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: .bgra8Unorm, width: size.width, height: size.height, mipmapped: false
