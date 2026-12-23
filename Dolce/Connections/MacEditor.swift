@@ -37,6 +37,7 @@ struct MacEditor: View {
                         Text("Log in as you do on the Mac.").foregroundStyle(.secondary)
                     }
                     .padding(.bottom, 10)
+                    modeTabs
                     if draft.discovered == nil { addressFields }
                     if draft.discovered == nil || draft.isSaved {
                         field("Name", .name) {
@@ -46,7 +47,6 @@ struct MacEditor: View {
                         }
                     }
                     accountFields
-                    screenSwitch
                     if draft.isSaved { deleteButton }
                 }
                 .padding(.horizontal, 32)
@@ -135,20 +135,24 @@ struct MacEditor: View {
         }
     }
 
-    private var screenSwitch: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Toggle("Keep the Mac screen on", isOn: $draft.keepsMacScreenOn).font(.body.weight(.medium))
+    private var modeTabs: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Picker("Mode", selection: $draft.usesHighPerformance) {
+                Text("High Performance").tag(true)
+                Text("Standard").tag(false)
+            }
+            .pickerStyle(.segmented)
+            .controlSize(.large)
             Group {
-                if draft.keepsMacScreenOn {
-                    Text("You get an exact picture without sound. Only the login is encrypted. On other networks, use a VPN.")
+                if draft.usesHighPerformance {
+                    Text("Smooth video, sound and full encryption. The Mac screen goes blank. If this mode is not available, Dolce uses Standard.")
                 } else {
-                    Text("You get smooth video, sound and full encryption. If this is not available, the Mac screen stays on and only the login is encrypted.")
+                    Text("The Mac screen stays on. Movement is much slower, and there is no sound. Only the login is encrypted. On other networks, use a VPN.")
                 }
             }
             .font(.subheadline)
             .foregroundStyle(.secondary)
         }
-        .padding(.top, 10)
     }
 
     private var deleteButton: some View {

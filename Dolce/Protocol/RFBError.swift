@@ -46,7 +46,7 @@ enum RFBError: LocalizedError {
         case .highPerformanceUnsupported: String(localized: "This Mac does not have High Performance mode.")
         case .highPerformanceInUse: String(localized: "A different device uses High Performance mode with this Mac.")
         case .videoRefused(let type, let code): String(localized: "The Mac could not start the video (\(String(type)), \(String(code))).")
-        case .noVideo: String(localized: "The video from the Mac does not arrive. Make sure that a firewall or a VPN does not block UDP ports 5900 and 5901. You can also edit the Mac and turn on Keep the Mac screen on.")
+        case .noVideo: String(localized: "The video from the Mac does not arrive. Make sure that a firewall or a VPN does not block UDP ports 5900 and 5901. You can also edit the Mac and select Standard.")
         case .videoUndecodable(let status): String(localized: "This device cannot decode the video from the Mac (\(String(status))).")
         }
     }

@@ -5,7 +5,10 @@ struct ClientRequest: Sendable {
     var endpoint: NWEndpoint
     var credentials: Credentials
     var usesHighPerformance: Bool
+    /// The picture area in landscape.
     var picturePixels: CGSize
+    /// The picture area now.
+    var visiblePixels: CGSize
     var refreshRate: Int
     var onEvent: @Sendable (RFBEvent) -> Void
 
@@ -16,7 +19,7 @@ struct ClientRequest: Sendable {
                 refreshRate: refreshRate, onEvent: onEvent
             )
         } else {
-            RFBClient(endpoint: endpoint, credentials: credentials, onEvent: onEvent)
+            RFBClient(endpoint: endpoint, credentials: credentials, visiblePixels: visiblePixels, onEvent: onEvent)
         }
     }
 }

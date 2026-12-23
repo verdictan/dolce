@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import Network
 import Synchronization
@@ -6,19 +7,28 @@ import Synchronization
 final class RFBClient: RemoteClient, @unchecked Sendable {
     private static let connectTimeout: TimeInterval = 15
     private static let maximumMessageLength = 64 << 20
+    private static let corner = PixelRectangle(x: 0, y: 0, width: 16, height: 16)
 
     private let stream: ByteStream
     private let credentials: Credentials
+    private let visiblePixels: CGSize
     private let onEvent: @Sendable (RFBEvent) -> Void
     private let zrleInflater = Inflater()
     private let zlibInflater = Inflater()
     private var eventForFirstFrame: RFBEvent?
+    /// A new store is black until the Mac fills it.
+    private var pixelsBeforeReplacement = 0
+    private let scale = Mutex(PictureScale(width: 1, height: 1))
     /// Input before the end of the login would damage the login messages.
     private let acceptsInput = Mutex(false)
 
-    init(endpoint: NWEndpoint, credentials: Credentials, onEvent: @escaping @Sendable (RFBEvent) -> Void) {
+    init(
+        endpoint: NWEndpoint, credentials: Credentials, visiblePixels: CGSize,
+        onEvent: @escaping @Sendable (RFBEvent) -> Void
+    ) {
         stream = ByteStream(endpoint: endpoint)
         self.credentials = credentials
+        self.visiblePixels = visiblePixels
         self.onEvent = onEvent
     }
 
@@ -48,6 +58,13 @@ final class RFBClient: RemoteClient, @unchecked Sendable {
         if acceptsInput.withLock({ $0 }) { await stream.deliver(message) }
     }
 
+    func setPictureScale(_ wanted: Double) {
+        guard acceptsInput.withLock({ $0 }), let message = scale.withLock({ $0.change(to: wanted) }) else { return }
+        stream.send(message)
+        // The Mac tells the new size only together with an update.
+        stream.send(ClientMessage.updateRequest(Self.corner))
+    }
+
     func sendPointer(x: Int, y: Int, buttons: PointerButtons) {
         send(ClientMessage.pointer(x: x, y: y, buttons: buttons))
     }
@@ -65,6 +82,11 @@ final class RFBClient: RemoteClient, @unchecked Sendable {
         stream.send(AppleMessage.watchPasteboard)
         stream.send(ClientMessage.bgra32PixelFormat)
         stream.send(ClientMessage.encodings(Encoding.allCases))
+        let reduction = scale.withLock {
+            $0 = PictureScale(width: server.width, height: server.height)
+            return $0.fit(width: visiblePixels.width, height: visiblePixels.height)
+        }
+        if let reduction { stream.send(reduction) }
         startUpdates(of: store)
         acceptsInput.withLock { $0 = true }
         return store
@@ -107,9 +129,15 @@ final class RFBClient: RemoteClient, @unchecked Sendable {
             case .cursorShape:
                 try decodeCursor(rectangle)
             case .cursorPosition:
-                onEvent(.cursorPosition(x: rectangle.x, y: rectangle.y))
+                let scale = scale.withLock { $0.current }
+                onEvent(.cursorPosition(x: Int(Double(rectangle.x) / scale), y: Int(Double(rectangle.y) / scale)))
             case .desktopSize:
-                store = try FrameStore(width: rectangle.width, height: rectangle.height)
+                let desktop = scale.withLock {
+                    $0.received(width: rectangle.width, height: rectangle.height)
+                    return $0.desktop
+                }
+                store = try FrameStore(columns: rectangle.width, rows: rectangle.height, desktop: desktop)
+                pixelsBeforeReplacement = rectangle.width * rectangle.height
                 if case .connected(let name, _) = eventForFirstFrame {
                     eventForFirstFrame = .connected(name: name, store)
                 } else {
@@ -119,6 +147,7 @@ final class RFBClient: RemoteClient, @unchecked Sendable {
             }
         }
         guard store.presentChanges() else { return }
+        if case .desktopReplaced = eventForFirstFrame, pixelsBeforeReplacement > 0 { return }
         if let event = eventForFirstFrame {
             eventForFirstFrame = nil
             onEvent(event)
@@ -127,7 +156,7 @@ final class RFBClient: RemoteClient, @unchecked Sendable {
     }
 
     private func decodePixels(_ encoding: Encoding, rectangle: PixelRectangle, into store: FrameStore) throws {
-        guard rectangle.x + rectangle.width <= store.width, rectangle.y + rectangle.height <= store.height else {
+        guard rectangle.x + rectangle.width <= store.columns, rectangle.y + rectangle.height <= store.rows else {
             throw RFBError.corruptData("rectangle outside desktop")
         }
         switch encoding {
@@ -151,6 +180,7 @@ final class RFBClient: RemoteClient, @unchecked Sendable {
             }
         }
         store.markChanged(rectangle)
+        pixelsBeforeReplacement -= rectangle.width * rectangle.height
     }
 
     private func decodeCursor(_ rectangle: PixelRectangle) throws {
@@ -167,8 +197,10 @@ final class RFBClient: RemoteClient, @unchecked Sendable {
                 pixels[index] = isVisible ? pixels[index] | 0xFF00_0000 : 0
             }
         }
+        let scale = CGFloat(scale.withLock { $0.current })
         onEvent(.cursorShape(CursorShape(
-            width: width, height: height, hotspotX: rectangle.x, hotspotY: rectangle.y, premultipliedBGRA: pixels
+            width: width, height: height, hotspotX: rectangle.x, hotspotY: rectangle.y,
+            desktopPixelsPerPixel: 1 / scale, pixelsPerPoint: scale, premultipliedBGRA: pixels
         )))
     }
 

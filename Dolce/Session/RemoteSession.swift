@@ -21,6 +21,7 @@ final class RemoteSession: Identifiable {
     private static let clipboardAnswerTimeout: Duration = .seconds(3)
     private static let maximumBusyRetries = 8
     private static let maximumReconnectRetries = 5
+    private static let answerTimeout: Duration = .seconds(8)
     private static let localPointerPriority: Duration = .milliseconds(500)
 
     let mac: SavedMac
@@ -65,7 +66,10 @@ final class RemoteSession: Identifiable {
     @ObservationIgnored private var heldKeys: Set<UInt32> = []
     @ObservationIgnored private var scrollRemainder = CGPoint.zero
     @ObservationIgnored private var lastLocalMove: ContinuousClock.Instant
+    @ObservationIgnored private let backgroundTime = BackgroundTime()
     @ObservationIgnored private var isSuspended = false
+    /// The connection can be lost while the app is in the background, and iOS does not always tell.
+    @ObservationIgnored private var isWaitingForPicture = false
     @ObservationIgnored private var busyRetries = 0
     @ObservationIgnored private var reconnectRetries = 0
 
@@ -105,9 +109,15 @@ final class RemoteSession: Identifiable {
         let onEvent: @Sendable (RFBEvent) -> Void = { continuation.yield($0) }
         let picturePixels = SessionLayout.landscapePicture(in: window.bounds.size, insets: window.safeAreaInsets)
             .applying(CGAffineTransform(scaleX: screen.nativeScale, y: screen.nativeScale))
+        let visibleArea = SessionLayout.pictureArea(
+            in: window.bounds.size, insets: window.safeAreaInsets, isKeyboardVisible: isKeyboardVisible
+        )
+        let displayScale = window.traitCollection.displayScale
         let client = makeClient(ClientRequest(
             endpoint: mac.address.endpoint, credentials: credentials, usesHighPerformance: usesHighPerformance,
-            picturePixels: picturePixels, refreshRate: max(60, screen.maximumFramesPerSecond), onEvent: onEvent
+            picturePixels: picturePixels,
+            visiblePixels: CGSize(width: visibleArea.width * displayScale, height: visibleArea.height * displayScale),
+            refreshRate: max(60, screen.maximumFramesPerSecond), onEvent: onEvent
         ))
         self.client = client
         events = Task { [weak self] in
@@ -118,6 +128,7 @@ final class RemoteSession: Identifiable {
 
     func disconnect() {
         generation += 1
+        isWaitingForPicture = false
         files.interrupt()
         sentClipboard = nil
         onClipboardStored = nil
@@ -130,19 +141,46 @@ final class RemoteSession: Identifiable {
         events = nil
     }
 
+    /// The connection stays open until iOS stops the app. Thus, a short visit to a different app needs no new login.
     func suspend() {
+        guard !isSuspended else { return }
         isSuspended = true
-        disconnect()
+        releaseAllKeys()
+        setButtons([])
+        backgroundTime.begin { [weak self] in self?.disconnect() }
     }
 
     func resume() {
         guard isSuspended else { return }
         isSuspended = false
+        backgroundTime.end()
         reconnectRetries = 0
-        if phase == .connected { phase = .reconnecting }
         display?.setNeedsRender()
+        guard client != nil else { return reconnect() }
+        if phase == .connected { checkConnection() }
+    }
+
+    private func reconnect() {
+        if phase == .connected { phase = .reconnecting }
         connect()
     }
+
+    private func checkConnection() {
+        isWaitingForPicture = true
+        if !usesHighPerformance, let desktop {
+            let screen = PixelRectangle(x: 0, y: 0, width: desktop.texture.width, height: desktop.texture.height)
+            client?.send(ClientMessage.updateRequest(screen))
+            client?.send(AppleMessage.pushUpdates(of: screen, everyMicroseconds: 0))
+        }
+        let current = generation
+        Task { [weak self, timing] in
+            await timing.sleep(Self.answerTimeout)
+            guard let self, current == generation, isWaitingForPicture, !isSuspended else { return }
+            reconnect()
+        }
+    }
+
+    func showPicture(atScale scale: CGFloat) { client?.setPictureScale(Double(scale)) }
 
     func savePicture() {
         guard let desktop, let display else { return }
@@ -186,6 +224,7 @@ final class RemoteSession: Identifiable {
             desktop = newDesktop
             display?.desktopChanged()
         case .framePresented:
+            isWaitingForPicture = false
             display?.setNeedsRender()
         case .cursorShape(let shape):
             cursorShape = shape
@@ -198,6 +237,10 @@ final class RemoteSession: Identifiable {
             receive(clipboard)
         case .fileTransfer(let transfer, let update):
             files.handle(transfer, update)
+        case .ended where isSuspended:
+            disconnect()
+        case .ended(let error as RFBError) where isWaitingForPicture && error.isNetworkFailure:
+            reconnect()
         case .ended(RFBError.highPerformanceInUse) where busyRetries < Self.maximumBusyRetries:
             // The Mac needs a few seconds to close a previous session.
             busyRetries += 1

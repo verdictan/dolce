@@ -45,6 +45,14 @@ final class SoundPlayer: @unchecked Sendable {
         }
     }
 
+    /// The next packet starts the sound again.
+    func pause() {
+        queue.async { [self] in
+            waiting = []
+            output.stop()
+        }
+    }
+
     func stop() {
         queue.async { [self] in
             isStopped = true

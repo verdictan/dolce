@@ -54,7 +54,8 @@ final class RemoteSessionTests: XCTestCase {
     func testRequestMakesTheCorrectClient() {
         var request = ClientRequest(
             endpoint: .hostPort(host: "127.0.0.1", port: 1), credentials: LoginServer.account, usesHighPerformance: true,
-            picturePixels: CGSize(width: 2000, height: 1000), refreshRate: 60, onEvent: { _ in }
+            picturePixels: CGSize(width: 2000, height: 1000),
+            visiblePixels: CGSize(width: 1000, height: 1500), refreshRate: 60, onEvent: { _ in }
         )
         XCTAssertTrue(request.makeClient() is HighPerformanceClient)
         request.usesHighPerformance = false
@@ -132,9 +133,9 @@ final class RemoteSessionTests: XCTestCase {
         session.resume()
         XCTAssertEqual(fixture.allClients.count, 1)
         session.suspend()
-        XCTAssertEqual(client.stops, 1)
+        XCTAssertEqual(client.stops, 0)
         session.resume()
-        XCTAssertEqual(fixture.allClients.count, 2)
+        XCTAssertEqual(fixture.allClients.count, 1)
     }
 
     func testSavePicture() throws {

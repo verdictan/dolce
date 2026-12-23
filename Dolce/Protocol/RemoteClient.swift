@@ -7,5 +7,7 @@ protocol RemoteClient: AnyObject, Sendable {
     func send(_ message: Data)
     /// Returns when the network accepts the message.
     func deliver(_ message: Data) async
+    /// The number of device pixels for each pixel of the Mac.
+    func setPictureScale(_ scale: Double)
     func sendPointer(x: Int, y: Int, buttons: PointerButtons)
 }

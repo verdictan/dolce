@@ -6,30 +6,38 @@ final class FrameStore: Desktop, @unchecked Sendable {
 
     let width: Int
     let height: Int
+    let columns: Int
+    let rows: Int
     let pixels: UnsafeMutablePointer<UInt32>
     let texture: any MTLTexture
     private let buffer: any MTLBuffer
     private var changes: [PixelRectangle] = []
 
-    var bounds: PixelRectangle { PixelRectangle(x: 0, y: 0, width: width, height: height) }
+    var bounds: PixelRectangle { PixelRectangle(x: 0, y: 0, width: columns, height: rows) }
 
-    init(width: Int, height: Int) throws {
-        guard Graphics.textureSides.contains(width), Graphics.textureSides.contains(height) else {
+    convenience init(width: Int, height: Int) throws {
+        try self.init(columns: width, rows: height, desktop: (width, height))
+    }
+
+    init(columns: Int, rows: Int, desktop: (width: Int, height: Int)) throws {
+        guard Graphics.textureSides.contains(columns), Graphics.textureSides.contains(rows) else {
             throw RFBError.desktopTooLarge
         }
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(
-            pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false
+            pixelFormat: .bgra8Unorm, width: columns, height: rows, mipmapped: false
         )
         descriptor.storageMode = .private
         descriptor.usage = .shaderRead
-        guard let buffer = Graphics.shared.device.makeBuffer(length: width * height * 4, options: .storageModeShared),
+        guard let buffer = Graphics.shared.device.makeBuffer(length: columns * rows * 4, options: .storageModeShared),
               let texture = Graphics.shared.device.makeTexture(descriptor: descriptor)
         else { throw RFBError.desktopTooLarge }
-        self.width = width
-        self.height = height
+        self.columns = columns
+        self.rows = rows
+        width = desktop.width
+        height = desktop.height
         self.buffer = buffer
         self.texture = texture
-        pixels = buffer.contents().bindMemory(to: UInt32.self, capacity: width * height)
+        pixels = buffer.contents().bindMemory(to: UInt32.self, capacity: columns * rows)
         // New GPU memory contains random colors. Thus, make the buffer black first.
         markChanged(bounds)
         _ = presentChanges()
@@ -42,13 +50,17 @@ final class FrameStore: Desktop, @unchecked Sendable {
     func copyRow(from source: UnsafeRawBufferPointer, sourceRow: Int, rectangle: PixelRectangle) {
         guard rectangle.width > 0, let base = source.baseAddress else { return }
         let rowBytes = rectangle.width * 4
-        let target = pixels + (rectangle.y + sourceRow) * width + rectangle.x
+        let target = pixels + (rectangle.y + sourceRow) * columns + rectangle.x
         UnsafeMutableRawPointer(target).copyMemory(from: base + sourceRow * rowBytes, byteCount: rowBytes)
     }
 
     /// The result is false if there is no new picture.
     func presentChanges() -> Bool {
         guard !changes.isEmpty else { return false }
+        guard GraphicsAccess.isAllowed else {
+            changes = [bounds]
+            return false
+        }
         if changes.count > Self.maximumSeparateCopies {
             changes = [bounds]
         }
@@ -56,8 +68,8 @@ final class FrameStore: Desktop, @unchecked Sendable {
               let copy = commands.makeBlitCommandEncoder() else { return false }
         for change in changes {
             copy.copy(
-                from: buffer, sourceOffset: (change.y * width + change.x) * 4,
-                sourceBytesPerRow: width * 4, sourceBytesPerImage: width * change.height * 4,
+                from: buffer, sourceOffset: (change.y * columns + change.x) * 4,
+                sourceBytesPerRow: columns * 4, sourceBytesPerImage: columns * change.height * 4,
                 sourceSize: MTLSize(width: change.width, height: change.height, depth: 1),
                 to: texture, destinationSlice: 0, destinationLevel: 0,
                 destinationOrigin: MTLOrigin(x: change.x, y: change.y, z: 0)
@@ -67,6 +79,7 @@ final class FrameStore: Desktop, @unchecked Sendable {
         commands.commit()
         // The next update writes to the same buffer. Thus, the copy must be complete first.
         commands.waitUntilCompleted()
+        guard commands.status == .completed else { return false }
         changes.removeAll(keepingCapacity: true)
         return true
     }

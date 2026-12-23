@@ -23,6 +23,12 @@ enum AppleMessage {
     static let watchPasteboard = Data([0x15, 0, 0, 1, 0, 0, 0, 0])
     static let fetchPasteboard = Data([0x0B, 0, 0, 0, 0, 0, 0, 0])
 
+    static func pictureScale(_ scale: Double) -> Data {
+        var data = Data([8, 0])
+        data.append(bigEndian: scale.bitPattern)
+        return data
+    }
+
     static func pushUpdates(of area: PixelRectangle, everyMicroseconds interval: UInt32) -> Data {
         var data = Data([9, 0])
         data.append(bigEndian: UInt16(1))

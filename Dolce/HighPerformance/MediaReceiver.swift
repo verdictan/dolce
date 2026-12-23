@@ -37,6 +37,7 @@ final class MediaReceiver: @unchecked Sendable {
     private var monitor = RateMonitor()
     private var lastRepairRequest = 0.0
     private var lastVideoSignal = 0.0
+    private var isShowing = true
 
     init(
         host: NWEndpoint.Host, soundPort: UInt16, videoPort: UInt16, offer: MediaOffer,
@@ -86,6 +87,7 @@ final class MediaReceiver: @unchecked Sendable {
         while let (newSurface, decodeFailed) = takeRequests() {
             if let newSurface { restart(on: newSurface) }
             if decodeFailed { stream.waitForKeyFrame() }
+            followApp()
 
             var descriptors = [videoSocket, soundSocket].map { pollfd(fd: $0.descriptor, events: Int16(POLLIN), revents: 0) }
             poll(&descriptors, 2, Self.pollMilliseconds)
@@ -127,6 +129,19 @@ final class MediaReceiver: @unchecked Sendable {
         lastVideoSignal = now()
     }
 
+    /// iOS destroys the decoder in the background. Thus, the video continues with a new decoder and a full picture.
+    private func followApp() {
+        let isAllowed = GraphicsAccess.isAllowed
+        guard isAllowed != isShowing else { return }
+        isShowing = isAllowed
+        if isAllowed {
+            decoder = VideoDecoder()
+            stream.waitForKeyFrame()
+        } else {
+            player?.pause()
+        }
+    }
+
     private func handleVideo(_ bytes: UnsafeMutableRawBufferPointer) throws {
         if ControlChannel.isControl(UnsafeRawBufferPointer(bytes)) {
             if videoControl.isAuthentic(UnsafeRawBufferPointer(bytes)) { lastVideoSignal = now() }
@@ -151,6 +166,7 @@ final class MediaReceiver: @unchecked Sendable {
     private func show(_ picture: CodedPicture) throws {
         guard let composer else { return }
         sendVideoControl(ReceiverReport.acknowledge(picture.order, from: video.source))
+        guard isShowing, GraphicsAccess.isAllowed else { return }
         let (strip, timestamp, codedSize) = (picture.strip, picture.timestamp, picture.codedSize)
         try decoder.decode(picture) { [weak self] image in
             if let image {
@@ -169,7 +185,7 @@ final class MediaReceiver: @unchecked Sendable {
     }
 
     private func handleSound(_ bytes: UnsafeMutableRawBufferPointer) {
-        guard !ControlChannel.isControl(UnsafeRawBufferPointer(bytes)),
+        guard isShowing, !ControlChannel.isControl(UnsafeRawBufferPointer(bytes)),
               let packet = soundDecryptor.decrypt(bytes), packet.payloadType == Self.soundPayload, !packet.payload.isEmpty
         else { return }
         player?.play(Data(packet.payload))

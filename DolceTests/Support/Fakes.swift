@@ -15,6 +15,7 @@ final class FakeClient: RemoteClient, @unchecked Sendable {
     func stop() { stops += 1 }
     func send(_ message: Data) { messages.append(message) }
     func deliver(_ message: Data) async { send(message) }
+    func setPictureScale(_ scale: Double) {}
     func sendPointer(x: Int, y: Int, buttons: PointerButtons) { send(ClientMessage.pointer(x: x, y: y, buttons: buttons)) }
 
     func take() -> [Data] {

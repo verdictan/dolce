@@ -14,7 +14,7 @@ final class RFBClientTests: XCTestCase {
     private func connect(width: Int = 4, height: Int = 2) throws {
         let log = EventLog()
         let server = try LoopbackServer()
-        client = RFBClient(endpoint: server.endpoint, credentials: LoginServer.account, onEvent: log.post)
+        client = RFBClient(endpoint: server.endpoint, credentials: LoginServer.account, visiblePixels: CGSize(width: 1000, height: 1000), onEvent: log.post)
         client.start()
         peer = try server.accept()
         self.log = log

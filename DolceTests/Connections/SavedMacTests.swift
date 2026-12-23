@@ -62,7 +62,7 @@ final class SavedMacTests: XCTestCase {
         XCTAssertEqual(draft.title, "Studio")
         draft.name = ""
         XCTAssertEqual(draft.title, "Studio")
-        (draft.username, draft.password, draft.keepsMacScreenOn) = ("ada", "x", true)
+        (draft.username, draft.password, draft.usesHighPerformance) = ("ada", "x", false)
         XCTAssertEqual(draft.mac?.address, bonjour)
         XCTAssertEqual(draft.mac?.usesHighPerformance, false)
     }

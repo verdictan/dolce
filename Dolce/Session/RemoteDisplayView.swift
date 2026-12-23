@@ -8,6 +8,7 @@ final class RemoteDisplayView: UIView, UIKeyInput {
     private static let keyRepeatInterval: Duration = .milliseconds(35)
     private static let pinchThreshold: CGFloat = 0.1
     private static let smallestHintHeight: CGFloat = 120
+    private static let detailDelay: Duration = .milliseconds(250)
 
     private let session: RemoteSession
     private let renderer = DesktopRenderer()
@@ -27,6 +28,7 @@ final class RemoteDisplayView: UIView, UIKeyInput {
     private var viewportMotion: ViewportMotion?
     private var areaMotion: (start: CGRect, end: CGRect, progress: Spring)?
     private var isLaidOutForKeyboard = false
+    private var detail: (scale: CGFloat, request: Task<Void, Never>)?
     private var lastDragLocation = CGPoint.zero
     private var isDirectTouch = true
 
@@ -135,6 +137,8 @@ final class RemoteDisplayView: UIView, UIKeyInput {
             viewport.desktop = size
             viewport.reset()
         }
+        detail?.request.cancel()
+        detail = nil
         setNeedsRender()
     }
 
@@ -150,6 +154,17 @@ final class RemoteDisplayView: UIView, UIKeyInput {
 
     func picture(of desktop: any Desktop) async -> CGImage? {
         await renderer.picture(of: desktop, maximumWidth: MacPictures.maximumWidth)
+    }
+
+    /// After a zoom, the Mac sends the picture with the correct detail.
+    private func updateDetail() {
+        let scale = viewport.scale
+        guard detail?.scale != scale else { return }
+        detail?.request.cancel()
+        detail = (scale, Task { [session] in
+            try? await Task.sleep(for: Self.detailDelay)
+            if !Task.isCancelled { session.showPicture(atScale: scale) }
+        })
     }
 
     private func updateTrackpadHint() {
@@ -204,6 +219,7 @@ final class RemoteDisplayView: UIView, UIKeyInput {
             return
         }
         updateTrackpadHint()
+        updateDetail()
         needsRender = !renderer.draw(desktop, viewport: viewport, pointer: session.pointer, on: metalLayer)
     }
 

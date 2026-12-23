@@ -8,7 +8,7 @@ extension MacEditor {
         var port = String(SavedMac.Address.standardPort)
         var username = ""
         var password = ""
-        var keepsMacScreenOn = false
+        var usesHighPerformance = true
         var discovered: SavedMac.Address?
         var connectsAfterSaving = true
         private(set) var isSaved = false
@@ -23,7 +23,7 @@ extension MacEditor {
             id = mac.id
             name = mac.name
             username = mac.username
-            keepsMacScreenOn = !mac.usesHighPerformance
+            usesHighPerformance = mac.usesHighPerformance
             isSaved = true
             self.password = password
             self.connectsAfterSaving = connectsAfterSaving
@@ -60,7 +60,7 @@ extension MacEditor {
             guard !username.isEmpty, !password.isEmpty else { return nil }
             return SavedMac(
                 id: id, name: name.isEmpty ? address.displayName : name, address: address, username: username,
-                usesHighPerformance: !keepsMacScreenOn
+                usesHighPerformance: usesHighPerformance
             )
         }
     }

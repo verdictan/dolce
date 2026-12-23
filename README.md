@@ -60,7 +60,13 @@ Dolce uses High Performance mode when it can. If not, it uses Standard mode and 
 | Sound | Plays on your device | Plays on the Mac |
 | Encrypted | Login, screen, sound and input | **Login only** |
 
-To always use Standard mode, edit the Mac and turn on **Keep the Mac screen on**.
+In Standard mode, the Mac sends only the pixels that your device can show. If you zoom in, it sends more detail.
+
+To always use Standard mode, edit the Mac and select **Standard**.
+
+If the picture is slow, edit the Mac and select **High Performance**.
+
+If you go to a different app, Dolce keeps the connection for approximately 30 seconds. iOS does not let it stay longer. After that, Dolce connects again when you return.
 
 High Performance mode needs UDP ports 5900 and 5901 open on your network.
 

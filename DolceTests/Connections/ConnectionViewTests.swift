@@ -175,10 +175,10 @@ final class MacEditorTests: XCTestCase {
 
     func testDiscoveredMacInStandardMode() {
         var draft = MacEditor.Draft(address: .bonjour(name: "Mini", type: "_rfb._tcp", domain: "local."))
-        draft.keepsMacScreenOn = true
+        draft.usesHighPerformance = false
         show(draft)
         screen.waitFor("Mini")
-        screen.waitFor("You get an exact picture without sound.")
+        screen.waitFor("The Mac screen stays on. Movement is much slower, and there is no sound. Only the login is encrypted. On other networks, use a VPN.")
         XCTAssertEqual(screen.views(UITextField.self).count, 2)
         XCTAssertFalse(screen.shows("Delete Mac"))
         screen.press("Cancel")

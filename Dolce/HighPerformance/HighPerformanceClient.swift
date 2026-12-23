@@ -100,6 +100,9 @@ final class HighPerformanceClient: RemoteClient, @unchecked Sendable {
 
     func deliver(_ message: Data) async { await lock.withLock { records }?.deliver(message) }
 
+    /// The virtual display already has the size of the device.
+    func setPictureScale(_ scale: Double) {}
+
     func sendPointer(x: Int, y: Int, buttons: PointerButtons) {
         send(ClientMessage.pointer(x: x, y: y, buttons: buttons.inAppleOrder))
     }
@@ -247,7 +250,7 @@ final class HighPerformanceClient: RemoteClient, @unchecked Sendable {
             }
             pointerImages[identifier] = CursorShape(
                 width: width, height: height, hotspotX: hotspot.0, hotspotY: hotspot.1,
-                desktopPixelsPerPixel: VirtualDisplay.density, premultipliedBGRA: pixels
+                desktopPixelsPerPixel: CGFloat(VirtualDisplay.density), premultipliedBGRA: pixels
             )
         }
         if let shape = pointerImages[identifier] { onEvent(.cursorShape(shape)) }

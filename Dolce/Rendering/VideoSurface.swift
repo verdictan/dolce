@@ -57,6 +57,7 @@ final class VideoSurface: Desktop, @unchecked Sendable {
 
     /// Draws the changed strips on top of the previous picture. Subsequent commands on the same queue get the full result.
     func show(_ strips: [Int: CVPixelBuffer]) -> Bool {
+        guard GraphicsAccess.isAllowed else { return false }
         let pass = MTLRenderPassDescriptor()
         pass.colorAttachments[0].texture = texture
         pass.colorAttachments[0].loadAction = .load

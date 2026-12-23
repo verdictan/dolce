@@ -81,12 +81,14 @@ final class DesktopRenderer {
             x: Int(visible.minX), y: Int(visible.minY), width: Int(visible.width), height: Int(visible.height)
         ))
         encoder.setRenderPipelineState(desktopPipeline)
-        drawQuad(Quad(viewport.frame, in: screen, texelsPerPixel: 1 / viewport.scale), desktop.texture, encoder)
+        let frame = viewport.frame
+        let texelsPerPixel = CGFloat(desktop.texture.width) / frame.width
+        drawQuad(Quad(frame, in: screen, texelsPerPixel: texelsPerPixel), desktop.texture, encoder)
 
         if let cursorTexture {
             let position = viewport.screenPoint(pointer)
-            let sizeOnDesktop = viewport.scale * CGFloat(cursorShape.desktopPixelsPerPixel)
-            let smallestReadableSize = layer.contentsScale / CGFloat(cursorShape.pixelsPerPoint)
+            let sizeOnDesktop = viewport.scale * cursorShape.desktopPixelsPerPixel
+            let smallestReadableSize = layer.contentsScale / cursorShape.pixelsPerPoint
             let scale = max(sizeOnDesktop, smallestReadableSize)
             let rectangle = CGRect(
                 x: position.x - CGFloat(cursorShape.hotspotX) * scale,
@@ -121,7 +123,7 @@ final class DesktopRenderer {
         let size = CGSize(width: width, height: height)
         encoder.setRenderPipelineState(desktopPipeline)
         drawQuad(
-            Quad(CGRect(origin: .zero, size: size), in: size, texelsPerPixel: CGFloat(desktop.width) / size.width),
+            Quad(CGRect(origin: .zero, size: size), in: size, texelsPerPixel: CGFloat(desktop.texture.width) / size.width),
             desktop.texture, encoder
         )
         encoder.endEncoding()

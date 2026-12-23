@@ -19,8 +19,8 @@ struct ZRLEDecoder {
             for top in stride(from: 0, to: rectangle.height, by: tileSize) {
                 for left in stride(from: 0, to: rectangle.width, by: tileSize) {
                     try decoder.decodeTile(
-                        to: store.pixels + (rectangle.y + top) * store.width + rectangle.x + left,
-                        rowStride: store.width,
+                        to: store.pixels + (rectangle.y + top) * store.columns + rectangle.x + left,
+                        rowStride: store.columns,
                         width: min(tileSize, rectangle.width - left),
                         height: min(tileSize, rectangle.height - top)
                     )
