@@ -54,7 +54,7 @@ Mac is a trademark of Apple Inc. Dolce is not made or endorsed by Apple.
 
 ## Answers that the account holder must give
 
-- **Export compliance:** Dolce contains encryption. It uses AES, Diffie-Hellman, MD5 and DES to talk to macOS Screen Sharing. Most of it comes from CryptoKit and CommonCrypto. `ModularExponentiation.swift` is a separate implementation of the Diffie-Hellman mathematics.
+- **Export compliance:** Dolce contains encryption. It uses AES, Diffie-Hellman, MD5 and DES to talk to macOS Screen Sharing. All the algorithms come from the Apple operating system (CryptoKit, CommonCrypto and Security). For this reason, `ITSAppUsesNonExemptEncryption` is `false`. Examine this answer again if Dolce adds an algorithm of its own.
 - **Age rating**
 - **Content rights:** the app includes code from remotex with the MIT license. Refer to `NOTICE`.
 - **EU trader status**

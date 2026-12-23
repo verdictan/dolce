@@ -8,8 +8,6 @@ enum Authentication {
         case appleAccount = 30
     }
 
-    private static let privateKeyLength = 64
-
     static func select(from offered: [UInt8], credentials: Credentials) throws -> Method {
         if !credentials.username.isEmpty, offered.contains(Method.appleAccount.rawValue) { return .appleAccount }
         if offered.contains(Method.vncPassword.rawValue) { return .vncPassword }
@@ -33,11 +31,11 @@ enum Authentication {
         guard (64...1024).contains(keyLength) else { throw RFBError.corruptData("key length \(keyLength)") }
         let prime = try stream.readBytes(keyLength)
         let serverKey = try stream.readBytes(keyLength)
-        let privateKey = randomBytes(privateKeyLength)
 
         guard
-            let publicKey = ModularExponentiation.power(base: generator, exponent: privateKey, modulus: prime),
-            let secret = ModularExponentiation.power(base: serverKey, exponent: privateKey, modulus: prime)
+            let exchange = DiffieHellman(prime: prime),
+            let publicKey = exchange.publicKey(generator: generator),
+            let secret = exchange.sharedSecret(with: serverKey)
         else { throw RFBError.corruptData("login key") }
 
         var block = randomBytes(128)

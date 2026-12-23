@@ -2,7 +2,7 @@ import CommonCrypto
 
 final class BlockCipher {
     enum Direction { case encrypt, decrypt }
-    enum Mode { case separateBlocks, chained([UInt8]) }
+    enum Mode { case separateBlocks, chained([UInt8]), counter }
 
     private var cryptor: CCCryptorRef?
 
@@ -13,11 +13,21 @@ final class BlockCipher {
             CCCryptorCreate(operation, CCAlgorithm(kCCAlgorithmAES), CCOptions(kCCOptionECBMode), key, key.count, nil, &cryptor)
         case .chained(let vector):
             CCCryptorCreate(operation, CCAlgorithm(kCCAlgorithmAES), 0, key, key.count, vector, &cryptor)
+        case .counter:
+            CCCryptorCreateWithMode(
+                operation, CCMode(kCCModeCTR), CCAlgorithm(kCCAlgorithmAES), CCPadding(ccNoPadding), nil,
+                key, key.count, nil, 0, 0, CCModeOptions(kCCModeOptionCTR_BE), &cryptor
+            )
         }
         precondition(status == kCCSuccess)
     }
 
     deinit { CCCryptorRelease(cryptor) }
+
+    func restart(at counter: UInt128) {
+        let status = withUnsafeBytes(of: counter.bigEndian) { CCCryptorReset(cryptor, $0.baseAddress) }
+        precondition(status == kCCSuccess)
+    }
 
     func update(_ input: UnsafeRawBufferPointer, into output: UnsafeMutableRawPointer) {
         var written = 0
