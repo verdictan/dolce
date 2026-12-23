@@ -38,6 +38,7 @@ struct MacEditor: View {
                         SetupField(title: "Name") {
                             TextField("Name", text: $draft.name, prompt: Text("Optional"))
                                 .focused($focus, equals: .name)
+                                .onSubmit { focus = .username }
                         }
                     }
                     accountFields
@@ -56,7 +57,6 @@ struct MacEditor: View {
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
             .submitLabel(.next)
-            .onSubmit(focusNextField)
             .safeAreaBar(edge: .bottom) {
                 Button(action: submit) {
                     Text(draft.connectsAfterSaving ? "Connect" : "Save")
@@ -89,11 +89,13 @@ struct MacEditor: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .focused($focus, equals: .host)
+                .onSubmit { focus = .name }
         }
         SetupField(title: "Port") {
             TextField("Port", text: $draft.port)
                 .keyboardType(.numberPad)
                 .focused($focus, equals: .port)
+                .onSubmit { focus = .name }
         }
     }
 
@@ -105,11 +107,13 @@ struct MacEditor: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .focused($focus, equals: .username)
+                .onSubmit { focus = .password }
         }
         SetupField(title: "Password") {
             SecureField("Password", text: $draft.password, prompt: Text(verbatim: ""))
                 .textContentType(.password)
                 .focused($focus, equals: .password)
+                .onSubmit(submit)
                 .submitLabel(.go)
         }
     }
@@ -138,16 +142,6 @@ struct MacEditor: View {
             } message: {
                 Text("Dolce removes the address, the password and the picture from this device. The Mac does not change.")
             }
-    }
-
-    private func focusNextField() {
-        if focus == .password { return submit() }
-        focus = switch focus {
-        case .host, .port: .name
-        case .name: .username
-        case .username: .password
-        default: nil
-        }
     }
 
     private func submit() {

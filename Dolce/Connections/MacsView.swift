@@ -10,7 +10,7 @@ struct MacsView: View {
     @State private var editor: MacEditor.Draft?
     @State private var session: RemoteSession?
     @State private var macToRepair: SavedMac?
-    @State private var failure: String?
+    @State var failure: String?
     @Environment(\.scenePhase) private var scenePhase
 
     private var pages: [MacPage] {

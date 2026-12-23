@@ -63,7 +63,7 @@ final class MacEditorTests: XCTestCase {
     private var screen: Screen!
     private var saved: [(mac: SavedMac, password: String)] = []
     private var finished: [SavedMac] = []
-    private var deletions = 0
+    private var (deletionAttempts, deletions) = (0, 0)
     private var failure: (any Error)?
 
     override func tearDown() async throws { screen?.close() }
@@ -73,6 +73,7 @@ final class MacEditorTests: XCTestCase {
             if let failure = self.failure { throw failure }
             self.saved.append((mac, password))
         } delete: {
+            self.deletionAttempts += 1
             if let failure = self.failure { throw failure }
             self.deletions += 1
         } onSaved: {
@@ -100,15 +101,11 @@ final class MacEditorTests: XCTestCase {
         show(MacEditor.Draft())
         waitUntil { screen.views(UITextField.self).count == 5 }
         let fields = screen.views(UITextField.self)
-        let (host, port, name, username, password) = (fields[0], fields[1], fields[2], fields[3], fields[4])
+        let (host, name, username, password) = (fields[0], fields[2], fields[3], fields[4])
         host.becomeFirstResponder()
         screen.layOut()
         host.insertText("10.0.0.2")
         submit(host)
-        waitUntil { name.isFirstResponder }
-        port.becomeFirstResponder()
-        screen.layOut()
-        submit(port)
         waitUntil { name.isFirstResponder }
         submit(name)
         waitUntil { username.isFirstResponder }
@@ -122,6 +119,15 @@ final class MacEditorTests: XCTestCase {
         XCTAssertEqual(saved.first?.mac.address, .host("10.0.0.2", port: 5900))
         XCTAssertEqual(saved.first?.password, "secret")
         XCTAssertEqual(finished, saved.map(\.mac))
+    }
+
+    func testReturnMovesFromThePortToTheName() {
+        show(MacEditor.Draft())
+        waitUntil { screen.views(UITextField.self).count == 5 }
+        let fields = screen.views(UITextField.self)
+        fields[1].becomeFirstResponder()
+        submit(fields[1])
+        waitUntil { fields[2].isFirstResponder }
     }
 
     func testAnIncompleteDraftDoesNotSave() {
@@ -151,14 +157,17 @@ final class MacEditorTests: XCTestCase {
         screen.waitFor("Permission is hereby granted")
     }
 
-    func testDelete() {
+    /// SwiftUI can ignore an alert that comes directly after a dialog. Thus, other tests examine the alerts.
+    func testFailedDelete() {
         failure = RFBError.timedOut
         show(savedDraft)
         screen.press("Delete Mac")
         screen.answerAlert("Delete Studio?", "Delete")
-        screen.answerAlert("Cannot Complete", "OK")
-        XCTAssertEqual(deletions, 0)
-        failure = nil
+        XCTAssertEqual([deletionAttempts, deletions], [1, 0])
+    }
+
+    func testDelete() {
+        show(savedDraft)
         screen.press("Delete Mac")
         screen.answerAlert("Delete Studio?", "Delete")
         XCTAssertEqual(deletions, 1)
@@ -347,15 +356,25 @@ final class MacsViewTests: XCTestCase {
         _ = try save("Studio")
         let store = show()
         screen.waitFor("Connect to Studio")
-        storage.vault.failure = RFBError.timedOut
-        screen.pressInContextMenu("Delete")
-        screen.answerAlert("Delete Studio?", "Delete")
-        screen.answerAlert("Cannot Delete", "OK")
-        XCTAssertEqual(store.macs.count, 1)
-        storage.vault.failure = nil
         screen.pressInContextMenu("Delete")
         screen.answerAlert("Delete Studio?", "Delete")
         XCTAssertEqual(store.macs, [])
+    }
+
+    func testFailedDelete() throws {
+        let mac = try save("Studio")
+        let store = show()
+        screen.waitFor("Connect to Studio")
+        storage.vault.failure = RFBError.timedOut
+        screen.pressInContextMenu("Delete")
+        screen.answerAlert("Delete Studio?", "Delete")
+        XCTAssertEqual(store.macs, [mac])
+    }
+
+    func testFailureAlert() {
+        screen = Screen(MacsView(store: storage.makeStore(), browser: browser, failure: "Keychain"))
+        screen.answerAlert("Cannot Delete", "OK")
+        screen.waitFor("No Macs")
     }
 
     func testEditFromTheContextMenu() throws {
@@ -368,17 +387,21 @@ final class MacsViewTests: XCTestCase {
 
     func testUnreadableList() {
         storage.defaults.set(Data([1]), forKey: "savedMacs")
-        storage.vault.failure = RFBError.timedOut
         let store = show()
         XCTAssertFalse(screen.shows("Add Mac"))
-        for _ in 0..<2 {
-            screen.press("Delete List")
-            screen.answerAlert("Delete the list of saved Macs?", "Delete List")
-            if store.isUnreadable { screen.answerAlert("Cannot Delete", "OK") }
-            storage.vault.failure = nil
-        }
+        screen.press("Delete List")
+        screen.answerAlert("Delete the list of saved Macs?", "Delete List")
         XCTAssertFalse(store.isUnreadable)
         screen.waitFor("No Macs")
+    }
+
+    func testUnreadableListThatStays() {
+        storage.defaults.set(Data([1]), forKey: "savedMacs")
+        storage.vault.failure = RFBError.timedOut
+        let store = show()
+        screen.press("Delete List")
+        screen.answerAlert("Delete the list of saved Macs?", "Delete List")
+        XCTAssertTrue(store.isUnreadable)
     }
 
     func testDefaultSession() throws {

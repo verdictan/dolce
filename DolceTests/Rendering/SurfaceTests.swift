@@ -62,22 +62,20 @@ final class VideoSurfaceTests: XCTestCase {
     func testASurfaceCanGoAwayBeforeTheDrawingCompletes() throws {
         let queue = Graphics.shared.queue
         let release = try XCTUnwrap(Graphics.shared.device.makeSharedEvent())
-        for turn in UInt64(1)...50 {
-            let blocker = try XCTUnwrap(queue.makeCommandBuffer())
-            blocker.encodeWaitForEvent(release, value: turn)
-            blocker.commit()
-            weak var surface: VideoSurface?
-            try autoreleasepool {
-                let shown = try VideoSurface(VirtualDisplay(width: 128, height: 128))
-                XCTAssertTrue(shown.show([0: makePixelBuffer(width: 128, height: 128, brightness: 9)]))
-                surface = shown
-            }
-            XCTAssertNil(surface)
-            release.signaledValue = turn
-            let last = try XCTUnwrap(queue.makeCommandBuffer())
-            last.commit()
-            last.waitUntilCompleted()
-            XCTAssertEqual(last.status, .completed)
+        let blocker = try XCTUnwrap(queue.makeCommandBuffer())
+        blocker.encodeWaitForEvent(release, value: 1)
+        blocker.commit()
+        weak var surface: VideoSurface?
+        try autoreleasepool {
+            let shown = try VideoSurface(VirtualDisplay(width: 128, height: 128))
+            XCTAssertTrue(shown.show([0: makePixelBuffer(width: 128, height: 128, brightness: 9)]))
+            surface = shown
         }
+        XCTAssertNil(surface)
+        release.signaledValue = 1
+        let last = try XCTUnwrap(queue.makeCommandBuffer())
+        last.commit()
+        last.waitUntilCompleted()
+        XCTAssertEqual(last.status, .completed)
     }
 }

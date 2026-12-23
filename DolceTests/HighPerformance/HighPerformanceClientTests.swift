@@ -42,7 +42,6 @@ final class HighPerformanceClientTests: XCTestCase {
         var bitmap = [UInt8](repeating: 0, count: 16)
         for message in capabilities { bitmap[Int(message / 8)] |= 0x80 >> (message % 8) }
         peer.send(LoginServer.desktop(width: 100, height: 100, name: Data(count: 6) + bitmap + text("Studio")))
-        XCTAssertEqual(try peer.read(1), Data([0x81]))
         return key
     }
 
@@ -50,6 +49,7 @@ final class HighPerformanceClientTests: XCTestCase {
         let key = try logIn()
         let setup = AppleMessage.viewerInfo + AppleMessage.controlMode + AppleMessage.watchPasteboard
             + Data([0x12, 0, 0, 1, 0, 1, 0, 1, 0, 0, 0, 1]) + Data([0x12, 0, 0, 2, 0, 1, 0, 0])
+        XCTAssertEqual(try peer.read(1), Data([0x81]))
         XCTAssertEqual(try peer.read(setup.count), setup)
         peer.send(Data([2]) + Data([0x14, 0]) + be16(3) + Data(count: 3) + update())
         peer.send(update(rectangle(0x44F, RecordPeer.keyMessage(key))))

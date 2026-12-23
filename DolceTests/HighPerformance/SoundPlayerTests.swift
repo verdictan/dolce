@@ -110,13 +110,17 @@ final class SoundPlayerTests: XCTestCase {
         let sound = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 480)!
         sound.frameLength = 480
         for frame in 0..<480 { sound.floatChannelData![0][frame] = 0.25 }
-        let isPlayed = expectation(description: "played")
-        output.schedule(sound) { isPlayed.fulfill() }
+        let played = Mail<Void>()
+        output.schedule(sound) { played.post(()) }
         let rendered = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 480)!
-        XCTAssertEqual(try engine.renderOffline(480, to: rendered), .success)
-        XCTAssertEqual(rendered.floatChannelData![0][240], 0.25, accuracy: 0.001)
-        XCTAssertEqual(try engine.renderOffline(480, to: rendered), .success)
-        wait(for: [isPlayed], timeout: 10)
+        var loudest: Float = 0
+        try waitUntil {
+            let status = try engine.renderOffline(480, to: rendered)
+            XCTAssertEqual(status, .success)
+            loudest = (0..<480).reduce(loudest) { max($0, rendered.floatChannelData![0][$1]) }
+            return played.count == 1 && loudest > 0
+        }
+        XCTAssertEqual(loudest, 0.25, accuracy: 0.001)
         output.stop()
         XCTAssertFalse(output.isRunning)
     }
