@@ -39,6 +39,15 @@ To see these gestures in the app, tap **?** on the first screen.
 
 You can also use a hardware keyboard, mouse or trackpad. If iPadOS keeps a keyboard shortcut for itself, such as Command-Space, use **Shortcuts**.
 
+### Copy and paste
+
+Copy and paste work in both directions, for text, formatted text, images and files.
+
+- **From the Mac:** copy on the Mac as usual, with Command-C or **Shortcuts > Copy**. The content is then on your device.
+- **To the Mac:** copy in an app on your device. Then use Command-V or **Shortcuts > Paste**. If iOS asks, tap **Allow Paste**.
+- **Files from the Mac:** select them in the Finder and use **Shortcuts > Copy Files**. Then paste in an app on your device, such as Files. The Mac does not send files with a usual copy.
+- **Files to the Mac:** copy them in the Files app and paste in a Finder window. Dolce keeps a copy in `/private/tmp` on the Mac, and macOS deletes it later.
+
 ## Modes
 
 Dolce uses High Performance mode when it can. If not, it uses Standard mode and tells you.

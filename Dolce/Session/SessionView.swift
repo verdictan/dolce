@@ -20,6 +20,7 @@ struct SessionView: View {
             if session.phase.showsDesktop {
                 TrackpadHint(session: session)
                 SessionControls(session: session, close: close)
+                FileExchangeNotice(files: session.files, timing: session.timing)
                 if session.isStandardFallback { StandardModeNotice(timing: session.timing) }
             }
             switch session.phase {
@@ -42,6 +43,11 @@ struct SessionView: View {
             }
         }
         .interactiveDismissDisabled()
+        .alert("Cannot Copy Files", item: Bindable(session.files).failure) { _ in
+            Button("OK") {}
+        } message: {
+            Text($0)
+        }
         .preferredColorScheme(.dark)
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)

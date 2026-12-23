@@ -14,11 +14,17 @@ final class RemoteSession: Identifiable {
         var showsDesktop: Bool { self == .connected || self == .reconnecting }
     }
 
+    /// The Mac needs a moment to store the clipboard before it can paste.
+    private static let pasteDelay: Duration = .milliseconds(200)
+    /// The Mac does not tell when it has written the last file.
+    private static let filePasteDelay: Duration = .milliseconds(500)
+    private static let clipboardAnswerTimeout: Duration = .seconds(3)
     private static let maximumBusyRetries = 8
     private static let maximumReconnectRetries = 5
     private static let localPointerPriority: Duration = .milliseconds(500)
 
     let mac: SavedMac
+    let files: FileExchange
     private(set) var phase = Phase.connecting
     private(set) var stickyModifiers: Set<ModifierKey> = []
     var isKeyboardVisible = false { didSet { display?.keyboardVisibilityChanged() } }
@@ -44,6 +50,14 @@ final class RemoteSession: Identifiable {
     @ObservationIgnored private let password: String
     @ObservationIgnored private let pictures: MacPictures
     @ObservationIgnored private var knowsTrackpad: Bool
+    /// The Mac already has this version of the clipboard. Thus, a paste does not ask the person again.
+    @ObservationIgnored private var sharedClipboardVersion: Int? {
+        didSet { defaults.set(sharedClipboardVersion, forKey: "sharedClipboardVersion") }
+    }
+    /// The Mac sends each new clipboard back.
+    @ObservationIgnored private var sentClipboard: Clipboard?
+    @ObservationIgnored private var onClipboardStored: (() -> Void)?
+    @ObservationIgnored private var isWaitingForPaths = false
     @ObservationIgnored private var client: (any RemoteClient)?
     @ObservationIgnored private var events: Task<Void, Never>?
     @ObservationIgnored private var hasStarted = false
@@ -65,12 +79,14 @@ final class RemoteSession: Identifiable {
         self.timing = timing
         self.makeClient = makeClient
         lastLocalMove = timing.now()
+        files = FileExchange(timing: timing)
         self.mac = mac
         self.password = password
         self.pictures = pictures
         usesHighPerformance = mac.usesHighPerformance
         usesFullTrackpad = defaults.bool(forKey: "usesFullTrackpad")
         knowsTrackpad = defaults.bool(forKey: "knowsTrackpad")
+        sharedClipboardVersion = defaults.object(forKey: "sharedClipboardVersion") as? Int
     }
 
     func start() {
@@ -102,6 +118,10 @@ final class RemoteSession: Identifiable {
 
     func disconnect() {
         generation += 1
+        files.interrupt()
+        sentClipboard = nil
+        onClipboardStored = nil
+        isWaitingForPaths = false
         releaseAllKeys()
         setButtons([])
         client?.stop()
@@ -174,8 +194,10 @@ final class RemoteSession: Identifiable {
             guard timing.now() - lastLocalMove > Self.localPointerPriority else { return }
             pointer = CGPoint(x: x, y: y)
             display?.pointerMoved()
-        case .clipboard(let text):
-            pasteboard.string = text
+        case .clipboard(let clipboard):
+            receive(clipboard)
+        case .fileTransfer(let transfer, let update):
+            files.handle(transfer, update)
         case .ended(RFBError.highPerformanceInUse) where busyRetries < Self.maximumBusyRetries:
             // The Mac needs a few seconds to close a previous session.
             busyRetries += 1
@@ -260,6 +282,10 @@ final class RemoteSession: Identifiable {
 
     func type(_ text: String) {
         for scalar in text.unicodeScalars {
+            if stickyModifiers.contains(.command), scalar == "v" || scalar == "V" {
+                paste(with: Array(stickyModifiers))
+                continue
+            }
             let character = applyStickyOption(to: scalar)
             guard let keysym = Keysym.character(character) else { continue }
             press(keysym, with: Keysym.needsShift(character) ? [.shift] : [])
@@ -289,7 +315,116 @@ final class RemoteSession: Identifiable {
         stickyModifiers = []
     }
 
-    func sendClipboard(_ text: String) {
-        client?.send(AppleMessage.clipboard(text))
+    // MARK: Clipboard
+
+    func copy() { press(Keysym.c, with: [.command]) }
+
+    /// The Mac does not send files with its clipboard. Thus, Dolce gets their paths first.
+    func copyFiles() {
+        guard phase == .connected else { return }
+        isWaitingForPaths = true
+        press(Keysym.c, with: [.option, .command])
+        let current = generation
+        Task { [weak self, timing] in
+            await timing.sleep(Self.clipboardAnswerTimeout)
+            guard let self, current == generation, isWaitingForPaths else { return }
+            failToCopyFiles()
+        }
     }
+
+    private func failToCopyFiles() {
+        isWaitingForPaths = false
+        files.failure = String(localized: "Open the Finder on the Mac, select the files, and try again.")
+    }
+
+    private func receive(_ clipboard: Clipboard) {
+        if let sentClipboard, clipboard.isEcho(of: sentClipboard) {
+            onClipboardStored?()
+            onClipboardStored = nil
+            if pasteboard.changeCount == sharedClipboardVersion { return }
+        }
+        sentClipboard = nil
+        if isWaitingForPaths, let client, !clipboard.paths.isEmpty {
+            isWaitingForPaths = false
+            fetch(clipboard.paths, through: client)
+            return
+        }
+        if isWaitingForPaths { failToCopyFiles() }
+        clipboard.write(to: pasteboard)
+        sharedClipboardVersion = pasteboard.changeCount
+    }
+
+    private func fetch(_ paths: [String], through client: any RemoteClient) {
+        files.fetch(paths, through: client, to: pasteboard) { [weak self] in
+            guard let self else { return }
+            sharedClipboardVersion = pasteboard.changeCount
+            // The Mac clipboard contains the paths as text. This makes them files again.
+            let clipboard = Clipboard(macFiles: paths)
+            sentClipboard = clipboard
+            client.send(AppleMessage.clipboard(clipboard))
+        }
+    }
+
+    private func pasteFiles(_ providers: [NSItemProvider], with modifiers: [ModifierKey]) {
+        guard let client else { return }
+        sharedClipboardVersion = pasteboard.changeCount
+        let current = generation
+        files.store(providers, through: client) { [weak self] paths in
+            guard let self, current == generation else { return }
+            let clipboard = Clipboard(macFiles: paths)
+            sentClipboard = clipboard
+            onClipboardStored = { [weak self] in self?.pressPaste(with: modifiers, after: Self.filePasteDelay) }
+            client.send(AppleMessage.clipboard(clipboard))
+            client.send(AppleMessage.fetchPasteboard)
+            Task { [weak self, timing] in
+                await timing.sleep(Self.clipboardAnswerTimeout)
+                guard let self, current == generation, let onClipboardStored else { return }
+                self.onClipboardStored = nil
+                onClipboardStored()
+            }
+        } onFailure: { [weak self] in
+            self?.sharedClipboardVersion = nil
+        }
+    }
+
+    private func pressPaste(with modifiers: [ModifierKey], after delay: Duration) {
+        let current = generation
+        Task { [weak self, timing] in
+            await timing.sleep(delay)
+            guard let self, current == generation else { return }
+            press(Keysym.v, with: modifiers)
+        }
+    }
+
+    /// Pastes on the Mac. If this device has a newer clipboard, the Mac gets it first.
+    /// The result is false if Dolce cannot read that clipboard. Then the Mac pastes its own content.
+    @discardableResult
+    func paste(with modifiers: [ModifierKey] = [.command]) -> Bool {
+        guard phase == .connected, pasteboard.hasContentForMac, pasteboard.changeCount != sharedClipboardVersion else {
+            press(Keysym.v, with: modifiers)
+            return true
+        }
+        let providers = pasteboard.files
+        if !providers.isEmpty {
+            pasteFiles(providers, with: modifiers)
+            return true
+        }
+        guard let clipboard = Clipboard(pasteboard), clipboard.size < PasteboardArchive.maximumSize else {
+            press(Keysym.v, with: modifiers)
+            return false
+        }
+        sharedClipboardVersion = pasteboard.changeCount
+        let current = generation
+        Task { [weak self] in
+            let message = await Self.message(for: clipboard)
+            guard let self, current == generation else { return }
+            sentClipboard = clipboard
+            client?.send(message)
+            pressPaste(with: modifiers, after: Self.pasteDelay)
+        }
+        return true
+    }
+
+    @concurrent
+    private static func message(for clipboard: Clipboard) async -> Data { AppleMessage.clipboard(clipboard) }
 }

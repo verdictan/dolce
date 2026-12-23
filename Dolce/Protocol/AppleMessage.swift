@@ -5,10 +5,11 @@ enum AppleMessage {
     static let miscellaneousStatus: UInt8 = 0x14
     static let pasteboard: UInt8 = 0x1F
     static let drag: UInt8 = 0x20
+    static let fileCopy: UInt8 = 0x22
     static let pasteboardChangedStatus: UInt16 = 2
 
     static let viewerInfo: Data = {
-        let handledMessages: [UInt8] = [0, 2, 3, miscellaneousStatus, pasteboard]
+        let handledMessages: [UInt8] = [0, 2, 3, miscellaneousStatus, pasteboard, fileCopy]
         var data = Data([0x21, 0])
         data.append(bigEndian: UInt16(62))
         data.append(bigEndian: UInt16(1))
@@ -46,8 +47,8 @@ enum AppleMessage {
         return data
     }
 
-    static func clipboard(_ text: String) -> Data {
-        let archive = PasteboardArchive.encode(text)
+    static func clipboard(_ clipboard: Clipboard) -> Data {
+        let archive = PasteboardArchive.encode(clipboard)
         let compressed = Deflater.deflate(archive)
         var data = Data([pasteboard, 0, 0, 0, 0, 0, 0, 0])
         data.append(bigEndian: UInt32(archive.count))

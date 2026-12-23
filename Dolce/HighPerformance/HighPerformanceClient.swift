@@ -98,6 +98,8 @@ final class HighPerformanceClient: RemoteClient, @unchecked Sendable {
 
     func send(_ message: Data) { lock.withLock { records }?.send(message) }
 
+    func deliver(_ message: Data) async { await lock.withLock { records }?.deliver(message) }
+
     func sendPointer(x: Int, y: Int, buttons: PointerButtons) {
         send(ClientMessage.pointer(x: x, y: y, buttons: buttons.inAppleOrder))
     }
@@ -141,6 +143,7 @@ final class HighPerformanceClient: RemoteClient, @unchecked Sendable {
         case AppleMessage.miscellaneousStatus: try appleMessages.readStatus()
         case AppleMessage.pasteboard: try appleMessages.readPasteboard()
         case AppleMessage.drag: try appleMessages.skipDrag()
+        case AppleMessage.fileCopy: try appleMessages.readFileCopy()
         default: throw RFBError.corruptData("message \(message)")
         }
     }

@@ -159,17 +159,16 @@ final class SessionViewTests: XCTestCase {
         XCTAssertEqual(messages("Mission Control"), shortcut(Keysym.up, .control))
         XCTAssertEqual(messages("Previous App"), shortcut(Keysym.tab, .command))
         XCTAssertEqual(messages("Lock Mac"), shortcut(0x71, .control, .command))
-        XCTAssertEqual(messages("Copy Clipboard to Mac"), [])
-        XCTAssertEqual(calls, ["Dolce did not get text from the clipboard of this device."])
-        fixture.pasteboard.string = "copy"
-        XCTAssertEqual(messages("Copy Clipboard to Mac"), [AppleMessage.clipboard("copy")])
+        XCTAssertEqual(messages("Copy"), shortcut(Keysym.c, .command))
+        XCTAssertEqual(messages("Paste"), shortcut(Keysym.v, .command))
+        XCTAssertEqual(calls, [])
         display.close()
     }
 
     func testShortcutsFailureAlert() {
         fixture = SessionFixture()
         screen = Screen(ShortcutsMenu(session: session, failure: "No text"))
-        screen.answerAlert("Cannot Copy", "OK")
+        screen.answerAlert("Cannot Paste", "OK")
         screen.waitFor("Shortcuts")
     }
 }

@@ -455,6 +455,10 @@ final class RemoteDisplayView: UIView, UIKeyInput {
             guard let key = press.key, let keysym = keysym(for: key) else { continue }
             unhandled.remove(press)
             pressedKeys[key.keyCode] = keysym
+            if key.modifierFlags.contains(.command), key.charactersIgnoringModifiers.lowercased() == "v" {
+                session.paste(with: ModifierKey.held(in: key.modifierFlags))
+                continue
+            }
             session.setKey(keysym, isDown: true)
             if ModifierKey(key.keyCode) == nil { startKeyRepeat(key.keyCode, keysym) }
         }

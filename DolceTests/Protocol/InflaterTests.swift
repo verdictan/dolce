@@ -14,7 +14,7 @@ final class InflaterTests: XCTestCase {
     func testDamagedData() throws {
         let (stream, peer) = try openStream()
         peer.send(Data([1, 2, 3, 4]))
-        assertThrows(.corruptData("compressed pixels, code -3")) { try Inflater().inflate(4, from: stream, limit: 10) }
+        assertThrows(.corruptData("compressed data, code -3")) { try Inflater().inflate(4, from: stream, limit: 10) }
     }
 
     func testOutputLargerThanTheLimit() throws {

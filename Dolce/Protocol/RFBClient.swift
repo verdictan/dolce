@@ -44,6 +44,10 @@ final class RFBClient: RemoteClient, @unchecked Sendable {
         if acceptsInput.withLock({ $0 }) { stream.send(message) }
     }
 
+    func deliver(_ message: Data) async {
+        if acceptsInput.withLock({ $0 }) { await stream.deliver(message) }
+    }
+
     func sendPointer(x: Int, y: Int, buttons: PointerButtons) {
         send(ClientMessage.pointer(x: x, y: y, buttons: buttons))
     }
@@ -76,6 +80,7 @@ final class RFBClient: RemoteClient, @unchecked Sendable {
         case AppleMessage.miscellaneousStatus: try appleMessages.readStatus()
         case AppleMessage.pasteboard: try appleMessages.readPasteboard()
         case AppleMessage.drag: try appleMessages.skipDrag()
+        case AppleMessage.fileCopy: try appleMessages.readFileCopy()
         default: throw RFBError.corruptData("message \(message)")
         }
     }
@@ -175,7 +180,7 @@ final class RFBClient: RemoteClient, @unchecked Sendable {
     private func handleClipboard() throws {
         _ = try stream.read(3)
         let bytes = try stream.readBytes(try readLength())
-        if let text = String(bytes: bytes, encoding: .isoLatin1), !text.isEmpty { onEvent(.clipboard(text)) }
+        if let text = String(bytes: bytes, encoding: .isoLatin1), !text.isEmpty { onEvent(.clipboard(Clipboard(text: text))) }
     }
 
     private func readLength() throws -> Int {

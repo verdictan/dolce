@@ -17,6 +17,8 @@ enum Keysym {
     static let keypadEnter: UInt32 = 0xFF8D
     static let f1: UInt32 = 0xFFBE
     static let space: UInt32 = 0x20
+    static let c: UInt32 = 0x63
+    static let v: UInt32 = 0x76
 
     static func character(_ scalar: Unicode.Scalar) -> UInt32? {
         switch scalar.value {

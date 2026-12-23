@@ -14,6 +14,7 @@ final class FakeClient: RemoteClient, @unchecked Sendable {
     func start() { starts += 1 }
     func stop() { stops += 1 }
     func send(_ message: Data) { messages.append(message) }
+    func deliver(_ message: Data) async { send(message) }
     func sendPointer(x: Int, y: Int, buttons: PointerButtons) { send(ClientMessage.pointer(x: x, y: y, buttons: buttons)) }
 
     func take() -> [Data] {
@@ -71,7 +72,7 @@ final class SessionFixture {
 
     func post(_ events: RFBEvent...) {
         events.forEach(client.request.onEvent)
-        client.request.onEvent(.clipboard(marker))
+        client.request.onEvent(.clipboard(Clipboard(text: marker)))
         waitUntil { pasteboard.string == marker }
         pasteboard.items = []
     }

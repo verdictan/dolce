@@ -108,9 +108,9 @@ final class RFBClientTests: XCTestCase {
         let emptyClipboard = Data([3, 0, 0, 0]) + be32(0)
         let drag = Data([0x20]) + Data(count: 11) + be32(3) + Data(count: 3)
         let clipboard = Data([3, 0, 0, 0]) + be32(2) + Data([0x68, 0xE9])
-        peer.send(colorMap + bell + emptyClipboard + drag + clipboard + AppleMessage.clipboard("new"))
-        guard case .clipboard("hé") = try log.next() else { return XCTFail("No old clipboard") }
-        guard case .clipboard("new") = try log.next() else { return XCTFail("No new clipboard") }
+        peer.send(colorMap + bell + emptyClipboard + drag + clipboard + AppleMessage.clipboard(Clipboard(text: "new")))
+        guard case .clipboard(Clipboard(text: "hé")) = try log.next() else { return XCTFail("No old clipboard") }
+        guard case .clipboard(Clipboard(text: "new")) = try log.next() else { return XCTFail("No new clipboard") }
         peer.send(Data([0x14, 0]) + be16(4, 0, 2))
         XCTAssertEqual(try peer.read(8), AppleMessage.fetchPasteboard)
     }

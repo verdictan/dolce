@@ -5,6 +5,13 @@ struct AppleMessageReader {
     let reader: any ByteReader
     let send: (Data) -> Void
     let onEvent: (RFBEvent) -> Void
+    private let fileReceiver = FileReceiver()
+
+    init(reader: any ByteReader, send: @escaping (Data) -> Void, onEvent: @escaping (RFBEvent) -> Void) {
+        self.reader = reader
+        self.send = send
+        self.onEvent = onEvent
+    }
 
     func readStatus() throws {
         _ = try reader.readUInt8()
@@ -23,7 +30,15 @@ struct AppleMessageReader {
             throw RFBError.corruptData("clipboard size \(size)")
         }
         let archive = try Inflater.inflate(try reader.read(compressedSize), size: size)
-        if let text = PasteboardArchive.text(in: archive), !text.isEmpty { onEvent(.clipboard(text)) }
+        let clipboard = PasteboardArchive.decode(archive)
+        if !clipboard.isEmpty { onEvent(.clipboard(clipboard)) }
+    }
+
+    func readFileCopy() throws {
+        try reader.skip(1)
+        let size = Int(try reader.readUInt32())
+        guard size <= FileCopy.maximumMessageSize else { throw RFBError.corruptData("file message size \(size)") }
+        if let (transfer, update) = fileReceiver.handle(try reader.read(size)) { onEvent(.fileTransfer(transfer, update)) }
     }
 
     func skipDrag() throws {

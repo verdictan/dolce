@@ -121,8 +121,8 @@ final class HighPerformanceClientTests: XCTestCase {
     func testOtherMessagesAndEncodings() throws {
         try connect()
         mac.send(Data([2]) + Data([3, 0, 0, 0]) + be32(4) + Data(count: 4))
-        mac.send(Data([0x20]) + Data(count: 11) + be32(0) + AppleMessage.clipboard("copy"))
-        guard case .clipboard("copy") = try log.next() else { return XCTFail("No clipboard") }
+        mac.send(Data([0x20]) + Data(count: 11) + be32(0) + AppleMessage.clipboard(Clipboard(text: "copy")))
+        guard case .clipboard(Clipboard(text: "copy")) = try log.next() else { return XCTFail("No clipboard") }
         mac.send(Data([0x14, 0]) + be16(4, 0, 2))
         try expect(AppleMessage.fetchPasteboard)
         mac.send(update(

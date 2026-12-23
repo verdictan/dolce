@@ -157,10 +157,18 @@ final class RemoteSessionTests: XCTestCase {
         fixture.timing.advance(.seconds(1))
         fixture.post(.cursorPosition(x: 3, y: 4))
         XCTAssertEqual(session.pointer, CGPoint(x: 3, y: 4))
-        client.request.onEvent(.clipboard("from the Mac"))
+        client.request.onEvent(.clipboard(Clipboard(text: "from the Mac")))
         waitUntil { fixture.pasteboard.string == "from the Mac" }
-        session.sendClipboard("to the Mac")
-        XCTAssertEqual(client.take(), [AppleMessage.clipboard("to the Mac")])
+        let paste = [key(0xFFE9, true), key(0x76, true), key(0x76, false), key(0xFFE9, false)]
+        session.paste()
+        XCTAssertEqual(client.take(), paste, "The Mac has this content")
+        fixture.pasteboard.string = "to the Mac"
+        session.paste()
+        waitUntil { fixture.timing.sleeperCount == 1 }
+        XCTAssertEqual(client.take(), [AppleMessage.clipboard(Clipboard(text: "to the Mac"))])
+        fixture.timing.wake()
+        waitUntil { client.messages.count == paste.count }
+        XCTAssertEqual(client.take(), paste)
     }
 
     // MARK: Pointer

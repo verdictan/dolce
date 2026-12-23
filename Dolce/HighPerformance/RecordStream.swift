@@ -36,15 +36,24 @@ final class RecordStream: ByteReader, @unchecked Sendable {
     }
 
     func send(_ message: Data) {
-        sendLock.withLock {
-            var rest = message
-            var records = Data()
-            while !rest.isEmpty {
-                records.append(record(rest.prefix(Self.maximumBody)))
-                rest = rest.dropFirst(Self.maximumBody)
-            }
-            stream.send(records)
+        sendLock.withLock { stream.send(records(for: message)) }
+    }
+
+    /// Returns when the network accepts the message.
+    func deliver(_ message: Data) async {
+        await withCheckedContinuation { continuation in
+            sendLock.withLock { stream.send(records(for: message)) { continuation.resume() } }
         }
+    }
+
+    private func records(for message: Data) -> Data {
+        var rest = message
+        var records = Data()
+        while !rest.isEmpty {
+            records.append(record(rest.prefix(Self.maximumBody)))
+            rest = rest.dropFirst(Self.maximumBody)
+        }
+        return records
     }
 
     private func record(_ body: Data) -> Data {

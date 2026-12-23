@@ -4,6 +4,7 @@ enum RFBEvent: Sendable {
     case framePresented
     case cursorShape(CursorShape)
     case cursorPosition(x: Int, y: Int)
-    case clipboard(String)
+    case clipboard(Clipboard)
+    case fileTransfer(UInt32, FileTransferUpdate)
     case ended(any Error)
 }

@@ -6,6 +6,7 @@ final class Inflater {
     private let stream = UnsafeMutablePointer<z_stream>.allocate(capacity: 1)
     private var output = UnsafeMutableRawPointer.allocate(byteCount: 1 << 20, alignment: 16)
     private var capacity = 1 << 20
+    private var outputSize = 0
 
     init() {
         stream.initialize(to: z_stream())
@@ -21,6 +22,24 @@ final class Inflater {
 
     /// Decompresses the bytes while they arrive. The result stays valid until the next call.
     func inflate(_ length: Int, from source: ByteStream, limit: Int) throws -> UnsafeRawBufferPointer {
+        begin(limit: limit)
+        var remaining = length
+        while remaining > 0 {
+            let input = try source.readAvailable(atMost: remaining)
+            remaining -= input.count
+            try add(input)
+        }
+        return result
+    }
+
+    /// The input continues the same compressed stream. The result stays valid until the next call.
+    func inflate(_ input: UnsafeRawBufferPointer, limit: Int) throws -> UnsafeRawBufferPointer {
+        begin(limit: limit)
+        if !input.isEmpty { try add(input) }
+        return result
+    }
+
+    private func begin(limit: Int) {
         let needed = limit + 1
         if needed > capacity {
             output.deallocate()
@@ -29,18 +48,20 @@ final class Inflater {
         }
         stream.pointee.next_out = output.assumingMemoryBound(to: UInt8.self)
         stream.pointee.avail_out = UInt32(needed)
-        var remaining = length
-        while remaining > 0 {
-            let input = try source.readAvailable(atMost: remaining)
-            remaining -= input.count
-            stream.pointee.next_in = UnsafeMutablePointer(mutating: input.bindMemory(to: UInt8.self).baseAddress)
-            stream.pointee.avail_in = UInt32(input.count)
-            let status = zlib.inflate(stream, Z_SYNC_FLUSH)
-            guard status == Z_OK || status == Z_STREAM_END || status == Z_BUF_ERROR,
-                  stream.pointee.avail_in == 0, stream.pointee.avail_out > 0
-            else { throw RFBError.corruptData("compressed pixels, code \(status)") }
-        }
-        return UnsafeRawBufferPointer(start: output, count: needed - Int(stream.pointee.avail_out))
+        outputSize = needed
+    }
+
+    private func add(_ input: UnsafeRawBufferPointer) throws {
+        stream.pointee.next_in = UnsafeMutablePointer(mutating: input.bindMemory(to: UInt8.self).baseAddress)
+        stream.pointee.avail_in = UInt32(input.count)
+        let status = zlib.inflate(stream, Z_SYNC_FLUSH)
+        guard status == Z_OK || status == Z_STREAM_END || status == Z_BUF_ERROR,
+              stream.pointee.avail_in == 0, stream.pointee.avail_out > 0
+        else { throw RFBError.corruptData("compressed data, code \(status)") }
+    }
+
+    private var result: UnsafeRawBufferPointer {
+        UnsafeRawBufferPointer(start: output, count: outputSize - Int(stream.pointee.avail_out))
     }
 
     static func inflate(_ input: UnsafeRawBufferPointer, size: Int) throws -> [UInt8] {

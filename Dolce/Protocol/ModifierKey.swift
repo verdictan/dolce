@@ -33,6 +33,13 @@ enum ModifierKey: CaseIterable, Identifiable {
         }
     }
 
+    static func held(in flags: UIKeyModifierFlags) -> [ModifierKey] {
+        let all: [(UIKeyModifierFlags, ModifierKey)] = [
+            (.command, .command), (.alternate, .option), (.control, .control), (.shift, .shift),
+        ]
+        return all.filter { flags.contains($0.0) }.map(\.1)
+    }
+
     init?(_ code: UIKeyboardHIDUsage) {
         switch code {
         case .keyboardLeftGUI, .keyboardRightGUI: self = .command

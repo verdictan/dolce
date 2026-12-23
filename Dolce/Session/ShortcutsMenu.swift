@@ -26,7 +26,7 @@ struct ShortcutsMenu: View {
             }
             .presentationDetents([.medium, .large])
         }
-        .alert("Cannot Copy", item: $failure) { _ in
+        .alert("Cannot Paste", item: $failure) { _ in
             Button("OK") {}
         } message: {
             Text($0)
@@ -39,21 +39,20 @@ struct ShortcutsMenuItems: View {
     @Binding var failure: String?
 
     var body: some View {
+        Button("Copy", systemImage: "document.on.document", action: session.copy)
+        Button("Copy Files", systemImage: "folder", action: session.copyFiles)
+        Button("Paste", systemImage: "document.on.clipboard", action: paste)
+        Divider()
         shortcut("Spotlight", "magnifyingglass", Keysym.space, [.command])
         shortcut("Mission Control", "rectangle.3.group", Keysym.up, [.control])
         shortcut("Previous App", "square.on.square", Keysym.tab, [.command])
         Divider()
-        Button("Copy Clipboard to Mac", systemImage: "document.on.clipboard", action: copyClipboard)
-        Divider()
         shortcut("Lock Mac", "lock", 0x71, [.control, .command])
     }
 
-    private func copyClipboard() {
-        guard let text = session.pasteboard.string else {
-            failure = String(localized: "Dolce did not get text from the clipboard of this device.")
-            return
-        }
-        session.sendClipboard(text)
+    private func paste() {
+        guard !session.paste() else { return }
+        failure = String(localized: "Dolce cannot read the clipboard of this device. Go to Settings > Apps > Dolce > Paste from Other Apps, and select Ask or Allow.")
     }
 
     private func shortcut(

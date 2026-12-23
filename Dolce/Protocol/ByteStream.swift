@@ -78,8 +78,15 @@ final class ByteStream: ByteReader, @unchecked Sendable {
         return host
     }
 
-    func send(_ data: Data) {
-        connection.send(content: data, completion: .contentProcessed { _ in })
+    func send(_ data: Data) { send(data) {} }
+
+    func send(_ data: Data, onAccepted: @escaping @Sendable () -> Void) {
+        connection.send(content: data, completion: .contentProcessed { _ in onAccepted() })
+    }
+
+    /// Returns when the network accepts the data. Thus, a large file does not fill the memory.
+    func deliver(_ data: Data) async {
+        await withCheckedContinuation { continuation in send(data) { continuation.resume() } }
     }
 
     func read(_ count: Int) throws -> UnsafeRawBufferPointer {

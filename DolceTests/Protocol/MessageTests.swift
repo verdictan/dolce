@@ -20,7 +20,7 @@ final class MessageTests: XCTestCase {
         XCTAssertEqual(Array(info[..<6]), [0x21, 0, 0, 62, 0, 1])
         let bitmap = info.suffix(32)
         let messages = (0..<256).filter { bitmap[bitmap.startIndex + $0 / 8] >> (7 - $0 % 8) & 1 == 1 }
-        XCTAssertEqual(messages, [0, 2, 3, 0x14, 0x1F])
+        XCTAssertEqual(messages, [0, 2, 3, 0x14, 0x1F, 0x22])
     }
 
     func testPushUpdates() {
@@ -43,13 +43,16 @@ final class MessageTests: XCTestCase {
     }
 
     func testClipboardMakesARoundTrip() throws {
-        let message = AppleMessage.clipboard("Grüße 👋")
+        let clipboard = Clipboard(items: [
+            [Clipboard.textType: Data("Grüße 👋".utf8), "public.html": Data("<b>Grüße</b>".utf8)], ["public.png": Data([1, 2])],
+        ])
+        let message = AppleMessage.clipboard(clipboard)
         XCTAssertEqual(message.first, AppleMessage.pasteboard)
         var events: [RFBEvent] = []
         let reader = MemoryReader(message.dropFirst())
         try AppleMessageReader(reader: reader, send: { _ in }, onEvent: { events.append($0) }).readPasteboard()
-        guard case .clipboard(let text)? = events.first else { return XCTFail("No clipboard") }
-        XCTAssertEqual(text, "Grüße 👋")
+        guard case .clipboard(let received)? = events.first else { return XCTFail("No clipboard") }
+        XCTAssertEqual(received, clipboard)
         XCTAssertEqual(reader.remaining, 0)
     }
 
@@ -81,7 +84,7 @@ final class MessageTests: XCTestCase {
         let drag = MemoryReader(Data(count: 11) + be32(100_000) + Data(count: 100_001))
         try AppleMessageReader(reader: drag, send: { _ in }, onEvent: { _ in }).skipDrag()
         XCTAssertEqual(drag.remaining, 1)
-        let empty = MemoryReader(AppleMessage.clipboard("").dropFirst())
+        let empty = MemoryReader(AppleMessage.clipboard(Clipboard(text: "")).dropFirst())
         try AppleMessageReader(reader: empty, send: { _ in }, onEvent: { _ in XCTFail("Empty text") }).readPasteboard()
     }
 
@@ -89,11 +92,13 @@ final class MessageTests: XCTestCase {
         func counted(_ string: String) -> Data { be32(string.utf8.count) + text(string) }
         let image = counted("public.png") + be32(0, 1) + counted("tag") + counted("value") + counted("pixels")
         let plain = counted("public.utf8-plain-text") + be32(0, 0) + counted("hello")
-        XCTAssertEqual(PasteboardArchive.text(in: (be32(1) + image + be32(1) + plain).bytes), "hello")
-        XCTAssertNil(PasteboardArchive.text(in: (be32(1) + image).bytes))
-        XCTAssertNil(PasteboardArchive.text(in: []))
+        XCTAssertEqual(PasteboardArchive.decode((be32(1) + image + be32(1) + plain).bytes), Clipboard(items: [
+            ["public.png": text("pixels")], [Clipboard.textType: text("hello")],
+        ]))
+        XCTAssertTrue(PasteboardArchive.decode((be32(1) + counted("other") + be32(0, 0) + counted("x")).bytes).isEmpty)
+        XCTAssertTrue(PasteboardArchive.decode([]).isEmpty)
         for length in [6, 20, 25, 30, 45] {
-            XCTAssertNil(PasteboardArchive.text(in: (be32(1) + image).prefix(length).bytes), "length \(length)")
+            XCTAssertTrue(PasteboardArchive.decode((be32(1) + image).prefix(length).bytes).isEmpty, "length \(length)")
         }
     }
 
