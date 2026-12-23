@@ -85,6 +85,15 @@ If Xcode cannot sign the app, add `PRODUCT_BUNDLE_IDENTIFIER = your.bundle.id` t
 
 To run the unit tests, select an iPhone simulator and press Command-U.
 
+## Release a version
+
+Each push to `main` makes a build in Xcode Cloud and sends it to TestFlight. A version tag sends that build to App Review.
+
+1. Set `MARKETING_VERSION` in the Xcode project to the new version, for example `1.1`.
+2. In `ci_scripts/WhatsNew.txt`, write the version on the first line and the changes below it.
+3. Push to `main` and test the build in TestFlight.
+4. Push the tag `v1.1` on the same commit.
+
 ## Credits
 
 Dolce uses Apple extensions to VNC that Apple does not document. A macOS update can stop some functions, such as High Performance mode.
