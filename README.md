@@ -35,7 +35,9 @@ On an iPad Pro (M4) and a MacBook Pro (M4 Pro) over Wi-Fi, with a large window i
 
 ## Get the lowest delay
 
-Wi-Fi can cause most of the slowest responses. To check, run `ping` from the Mac to your router. If the time jumps above 50 ms about twice each second, the Mac's radio probably leaves your network for AirDrop, Handoff or Sidecar. Try 5 GHz channel 44 or 149 on your router, because Apple devices use these channels for that traffic. A wired connection for the Mac also removes its part of the delay.
+Wi-Fi causes most of the slowest responses. Apple devices leave your network for short times to use peer-to-peer Wi-Fi, for example for AirDrop. In our test, the Mac paused for about 100 ms twice each second, and the iPad paused for about 85 ms once each second. An input or a picture that meets a pause arrives late. An app cannot prevent these pauses.
+
+To see the pauses of the Mac, run `ping` from the Mac to your router and look for regular jumps above 50 ms. A wired connection for the Mac removes its part. Both devices must stay on the network to remove all of the pauses. 5 GHz channel 44 or 149 on the router can help, because peer-to-peer Wi-Fi uses these channels. We did not test that.
 
 ## Requirements
 
