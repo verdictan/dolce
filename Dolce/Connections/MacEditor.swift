@@ -43,6 +43,10 @@ struct MacEditor: View {
                     accountFields
                     screenSwitch
                     if draft.isSaved { deleteButton }
+                    NavigationLink("Acknowledgements") { AcknowledgementsView() }
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .frame(minHeight: 44)
                 }
                 .padding(.horizontal, 32)
                 .padding(.vertical)
