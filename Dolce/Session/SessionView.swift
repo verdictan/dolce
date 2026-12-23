@@ -17,22 +17,27 @@ struct SessionView: View {
             RemoteDisplay(session: session)
                 .ignoresSafeArea(.container)
                 .accessibilityHidden(true)
+            if session.phase.showsDesktop {
+                TrackpadHint(session: session)
+                SessionControls(session: session, close: close)
+                if session.isStandardFallback { StandardModeNotice(timing: session.timing) }
+            }
             switch session.phase {
             case .connecting:
                 ConnectingView(session: session, cancel: close).transition(.opacity)
             case .connected:
-                TrackpadHint(session: session)
-                SessionControls(session: session, close: close)
-                if session.isStandardFallback { StandardModeNotice(timing: session.timing) }
+                EmptyView()
+            case .reconnecting:
+                ReconnectingView(session: session, cancel: close).transition(.opacity)
             case .failed(let message):
                 FailureView(message: message, retry: session.connect, edit: edit, close: close).transition(.opacity)
             }
         }
         .animation(.easeOut(duration: 0.3), value: session.phase)
-        .sensoryFeedback(trigger: session.phase) { _, phase in
+        .sensoryFeedback(trigger: session.phase) { previous, phase in
             switch phase {
-            case .connecting: nil
-            case .connected: .success
+            case .connecting, .reconnecting: nil
+            case .connected: previous == .reconnecting ? nil : .success
             case .failed: .error
             }
         }
@@ -46,10 +51,11 @@ struct SessionView: View {
             ScreenWake.end()
             session.disconnect()
         }
-        .onChange(of: scenePhase) { _, phase in
+        .onChange(of: scenePhase) { previous, phase in
             switch phase {
             case .background: session.suspend()
             case .active: session.resume()
+            case .inactive where previous == .background: session.resume()
             default:
                 session.display?.releaseHardwareKeys()
                 session.savePicture()

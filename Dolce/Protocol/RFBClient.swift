@@ -1,5 +1,6 @@
 import Foundation
 import Network
+import Synchronization
 
 /// Only the protocol thread uses the decoder state. You can call the send functions from all threads.
 final class RFBClient: RemoteClient, @unchecked Sendable {
@@ -12,6 +13,8 @@ final class RFBClient: RemoteClient, @unchecked Sendable {
     private let zrleInflater = Inflater()
     private let zlibInflater = Inflater()
     private var eventForFirstFrame: RFBEvent?
+    /// Input before the end of the login would damage the login messages.
+    private let acceptsInput = Mutex(false)
 
     init(endpoint: NWEndpoint, credentials: Credentials, onEvent: @escaping @Sendable (RFBEvent) -> Void) {
         stream = ByteStream(endpoint: endpoint)
@@ -37,10 +40,12 @@ final class RFBClient: RemoteClient, @unchecked Sendable {
 
     func stop() { stream.close() }
 
-    func send(_ message: Data) { stream.send(message) }
+    func send(_ message: Data) {
+        if acceptsInput.withLock({ $0 }) { stream.send(message) }
+    }
 
     func sendPointer(x: Int, y: Int, buttons: PointerButtons) {
-        stream.send(ClientMessage.pointer(x: x, y: y, buttons: buttons))
+        send(ClientMessage.pointer(x: x, y: y, buttons: buttons))
     }
 
     private func connect() throws -> FrameStore {
@@ -57,6 +62,7 @@ final class RFBClient: RemoteClient, @unchecked Sendable {
         stream.send(ClientMessage.bgra32PixelFormat)
         stream.send(ClientMessage.encodings(Encoding.allCases))
         startUpdates(of: store)
+        acceptsInput.withLock { $0 = true }
         return store
     }
 

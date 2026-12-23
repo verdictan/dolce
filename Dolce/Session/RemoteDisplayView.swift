@@ -484,9 +484,9 @@ final class RemoteDisplayView: UIView, UIKeyInput {
     private func keysym(for key: UIKey) -> UInt32? {
         if let modifier = ModifierKey(key.keyCode) { return modifier.keysym }
         if let special = Keysym.special(key.keyCode) { return special }
-        let isShortcut = !key.modifierFlags.isDisjoint(with: [.command, .control, .alternate])
-        let text = isShortcut ? key.charactersIgnoringModifiers : key.characters
-        return text.unicodeScalars.first.flatMap(Keysym.character)
+        let isShortcut = !key.modifierFlags.isDisjoint(with: [.command, .control])
+        let text = isShortcut || key.characters.isEmpty ? key.charactersIgnoringModifiers : key.characters
+        return text.unicodeScalars.first.map(session.applyStickyOption).flatMap(Keysym.character)
     }
 
     private func startKeyRepeat(_ code: UIKeyboardHIDUsage, _ keysym: UInt32) {

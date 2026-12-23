@@ -6,12 +6,16 @@ final class RemoteSession: Identifiable {
     enum Phase: Equatable {
         case connecting
         case connected
+        /// The last picture stays on the screen.
+        case reconnecting
         case failed(String)
 
-        var isConnecting: Bool { if case .connecting = self { true } else { false } }
+        var isConnecting: Bool { self == .connecting || self == .reconnecting }
+        var showsDesktop: Bool { self == .connected || self == .reconnecting }
     }
 
     private static let maximumBusyRetries = 8
+    private static let maximumReconnectRetries = 5
     private static let localPointerPriority: Duration = .milliseconds(500)
 
     let mac: SavedMac
@@ -49,6 +53,7 @@ final class RemoteSession: Identifiable {
     @ObservationIgnored private var lastLocalMove: ContinuousClock.Instant
     @ObservationIgnored private var isSuspended = false
     @ObservationIgnored private var busyRetries = 0
+    @ObservationIgnored private var reconnectRetries = 0
 
     init(
         mac: SavedMac, password: String, pictures: MacPictures, defaults: UserDefaults = .standard,
@@ -77,7 +82,7 @@ final class RemoteSession: Identifiable {
     func connect() {
         guard let window = display?.window, let screen = window.windowScene?.screen else { return }
         disconnect()
-        phase = .connecting
+        if phase != .reconnecting { phase = .connecting }
         let current = generation
         let credentials = Credentials(username: mac.username, password: password)
         let (stream, continuation) = AsyncStream.makeStream(of: RFBEvent.self)
@@ -113,6 +118,9 @@ final class RemoteSession: Identifiable {
     func resume() {
         guard isSuspended else { return }
         isSuspended = false
+        reconnectRetries = 0
+        if phase == .connected { phase = .reconnecting }
+        display?.setNeedsRender()
         connect()
     }
 
@@ -136,7 +144,7 @@ final class RemoteSession: Identifiable {
         trackpadHintArea = nil
     }
 
-    private func retryWhenFree() {
+    private func retryLater() {
         let current = generation
         Task { [weak self, timing] in
             await timing.sleep(.seconds(1))
@@ -172,7 +180,13 @@ final class RemoteSession: Identifiable {
             // The Mac needs a few seconds to close a previous session.
             busyRetries += 1
             disconnect()
-            retryWhenFree()
+            retryLater()
+        case .ended(let error as RFBError)
+            where phase == .reconnecting && error.isNetworkFailure && reconnectRetries < Self.maximumReconnectRetries:
+            // After the device wakes, its network needs a few seconds.
+            reconnectRetries += 1
+            disconnect()
+            retryLater()
         case .ended(let error as RFBError)
             where phase.isConnecting && usesHighPerformance && error.isHighPerformanceUnavailable:
             busyRetries = 0
@@ -246,9 +260,15 @@ final class RemoteSession: Identifiable {
 
     func type(_ text: String) {
         for scalar in text.unicodeScalars {
-            guard let keysym = Keysym.character(scalar) else { continue }
-            press(keysym, with: Keysym.needsShift(scalar) ? [.shift] : [])
+            let character = applyStickyOption(to: scalar)
+            guard let keysym = Keysym.character(character) else { continue }
+            press(keysym, with: Keysym.needsShift(character) ? [.shift] : [])
         }
+    }
+
+    func applyStickyOption(to scalar: Unicode.Scalar) -> Unicode.Scalar {
+        guard stickyModifiers.contains(.option), stickyModifiers.isDisjoint(with: [.command, .control]) else { return scalar }
+        return OptionCharacters.character(for: scalar) ?? scalar
     }
 
     func toggleSticky(_ modifier: ModifierKey) {

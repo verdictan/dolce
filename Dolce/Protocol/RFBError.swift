@@ -24,6 +24,13 @@ enum RFBError: LocalizedError {
         }
     }
 
+    var isNetworkFailure: Bool {
+        switch self {
+        case .unreachable, .timedOut, .disconnected: true
+        default: false
+        }
+    }
+
     var errorDescription: String? {
         switch self {
         case .unreachable(let reason): String(localized: "Cannot connect to the Mac. \(reason)")
