@@ -46,17 +46,6 @@ final class FrameStore: Desktop, @unchecked Sendable {
         UnsafeMutableRawPointer(target).copyMemory(from: base + sourceRow * rowBytes, byteCount: rowBytes)
     }
 
-    func expandRow(fromRGB555 source: UnsafeRawBufferPointer, sourceRow: Int, rectangle: PixelRectangle) {
-        guard rectangle.width > 0, let base = source.baseAddress else { return }
-        let line = (base + sourceRow * rectangle.width * 2).assumingMemoryBound(to: UInt16.self)
-        let target = pixels + (rectangle.y + sourceRow) * width + rectangle.x
-        for column in 0..<rectangle.width {
-            let color = UInt32(UInt16(bigEndian: line[column]))
-            let high = (color & 0x7C00) << 9 | (color & 0x03E0) << 6 | (color & 0x001F) << 3
-            target[column] = 0xFF00_0000 | high | (high >> 5 & 0x0007_0707)
-        }
-    }
-
     /// The result is false if there is no new picture.
     func presentChanges() -> Bool {
         guard !changes.isEmpty else { return false }
