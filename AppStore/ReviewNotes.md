@@ -13,3 +13,5 @@ To test the app, use a Mac on the same network as the iPhone or iPad:
 With a Mac that has Apple silicon, the screen of the Mac goes blank during the session. This is the function of High Performance mode in macOS Screen Sharing. To keep the screen on, edit the Mac in Dolce and turn on **Keep the Mac screen on**.
 
 Guideline 4.2.7: the app shows only the screen of the user's own Mac. It does not sell or show content from a store.
+
+The attached video shows the app in the iOS Simulator. It is connected to a test server that shows a sample desktop, not to a real Mac.
