@@ -4,13 +4,13 @@ enum Encoding: Int32 {
     case zlib = 6
     case zrle = 16
     case raw = 0
-    /// Apple's own encoding: zlib over big-endian 5-5-5 pixels.
+    /// An Apple encoding: zlib data with big-endian 5-5-5 pixels.
     case zlibRGB555 = 1002
     case cursorShape = -239
     case cursorPosition = -232
     case desktopSize = -223
 
-    /// The Mac uses the first pixel encoding for every rectangle.
+    /// The Mac uses the first pixel encoding for all rectangles.
     static let exactColor: [Encoding] = [.zlib, .zrle, .raw, .cursorShape, .cursorPosition, .desktopSize]
     static let reducedColor: [Encoding] = [.zlibRGB555] + exactColor
 }
@@ -57,7 +57,7 @@ struct PointerButtons: OptionSet, Sendable {
     static let middle = Self(rawValue: 2)
     static let right = Self(rawValue: 4)
 
-    /// The Mac reads the middle and right bits the other way round in Apple's dialect.
+    /// In the Apple dialect, the Mac reads the middle bit as the right bit, and the right bit as the middle bit.
     var inAppleOrder: Self {
         var swapped = subtracting([.middle, .right])
         if contains(.middle) { swapped.insert(.right) }

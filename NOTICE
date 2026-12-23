@@ -1,5 +1,5 @@
-Parts of Dolce/HighPerformance and Dolce/Protocol/AppleMessage.swift are ported from remotex
-(https://github.com/andrewtheguy/remotex), under this licence:
+Some code in Dolce/HighPerformance and in Dolce/Protocol/AppleMessage.swift comes from remotex
+(https://github.com/andrewtheguy/remotex). This is the license of remotex:
 
 MIT License
 

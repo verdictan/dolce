@@ -1,25 +1,4 @@
-import Network
 import SwiftUI
-
-enum PointerMode: String, CaseIterable, Identifiable {
-    case trackpad, touch
-
-    var id: Self { self }
-
-    var title: LocalizedStringResource {
-        switch self {
-        case .trackpad: "Trackpad"
-        case .touch: "Direct Touch"
-        }
-    }
-
-    var symbolName: String {
-        switch self {
-        case .trackpad: "rectangle.and.hand.point.up.left"
-        case .touch: "hand.tap"
-        }
-    }
-}
 
 @MainActor
 @Observable

@@ -1,6 +1,6 @@
 import Foundation
 
-/// One HEVC picture. It covers one of the horizontal strips of the display.
+/// One HEVC picture. It contains one horizontal strip of the display.
 struct CodedPicture {
     enum ParameterSet: UInt8, CaseIterable { case video = 32, sequence = 33, picture = 34 }
 
@@ -22,7 +22,7 @@ struct CodedPicture {
     static func kind(of firstByte: UInt8) -> UInt8 { firstByte >> 1 & 0x3F }
 }
 
-/// Joins the packets of one strip into pictures (RFC 7798, with Apple's order number in each packet).
+/// Makes pictures from the packets of one strip (RFC 7798). Apple adds a sequence number to each packet.
 private struct PictureAssembler {
     struct Result {
         var hasGap = false
@@ -99,13 +99,13 @@ private struct PictureAssembler {
     }
 }
 
-/// Puts the pictures of all strips in decoding order. The strips are one HEVC stream, so a loss in one breaks them all.
+/// Puts the pictures of all strips in the sequence for the decoder. All strips are one HEVC stream. Thus, a loss in one strip stops all strips.
 struct StripStream {
     static let stripCount = 4
 
     enum Result { case incomplete, picture(CodedPicture), lost }
 
-    /// The Mac numbers the sources of the strips upwards from this one.
+    /// The source numbers of the strips increase from this number.
     private(set) var source: UInt32?
     private var strips: [PictureAssembler] = []
     private var nextOrder: UInt16?

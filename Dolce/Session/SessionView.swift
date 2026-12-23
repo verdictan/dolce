@@ -2,24 +2,25 @@ import SwiftUI
 
 struct SessionView: View {
     let session: RemoteSession
+    let editMac: () -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        ZStack(alignment: .bottom) {
+        ZStack {
             Color.black.ignoresSafeArea()
             RemoteDisplay(session: session)
                 .ignoresSafeArea(.container)
             switch session.phase {
             case .connecting:
-                ConnectingView(name: session.mac.name, cancel: close)
+                ConnectingView(mac: session.mac, cancel: close)
             case .connected:
                 SessionControls(session: session, close: close)
             case .failed(let message):
-                FailureView(message: message, retry: session.connect, close: close)
+                FailureView(message: message, retry: session.connect, edit: edit, close: close)
             }
         }
-        .environment(\.colorScheme, .dark)
+        .preferredColorScheme(.dark)
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
         .defersSystemGestures(on: .all)
@@ -40,40 +41,13 @@ struct SessionView: View {
         }
     }
 
+    private func edit() {
+        editMac()
+        close()
+    }
+
     private func close() {
         session.disconnect()
         dismiss()
-    }
-}
-
-private struct ConnectingView: View {
-    let name: String
-    let cancel: () -> Void
-
-    var body: some View {
-        VStack(spacing: 20) {
-            ProgressView().controlSize(.large)
-            Text("Connecting to \(name)").font(.headline)
-            Button("Cancel", role: .cancel, action: cancel).buttonStyle(.glass)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-}
-
-private struct FailureView: View {
-    let message: String
-    let retry: () -> Void
-    let close: () -> Void
-
-    var body: some View {
-        ContentUnavailableView {
-            Label("Not Connected", systemImage: "wifi.exclamationmark")
-        } description: {
-            Text(message)
-        } actions: {
-            Button("Reconnect", action: retry).buttonStyle(.glassProminent)
-            Button("Close", action: close).buttonStyle(.glass)
-        }
-        .background(.black.opacity(0.7))
     }
 }

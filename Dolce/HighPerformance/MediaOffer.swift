@@ -13,7 +13,7 @@ struct MediaLeg: Sendable {
     }
 }
 
-/// The offer that Apple's viewer sends to AVConference on the Mac.
+/// The same offer that the Apple viewer sends to AVConference on the Mac.
 struct MediaOffer: Sendable {
     let video = MediaLeg()
     let sound = MediaLeg()

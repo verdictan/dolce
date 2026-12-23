@@ -74,7 +74,7 @@ struct MediaPacket {
     var payload: UnsafeRawBufferPointer
 }
 
-/// Decrypts media packets in place. A packet that is late, repeated or forged gives nil.
+/// Decrypts each media packet in its own memory. The result is nil if a packet is late, a duplicate or not authentic.
 final class MediaDecryptor {
     private let cipher: PacketCipher
     private var newestIndex: [UInt32: UInt64] = [:]
@@ -115,7 +115,7 @@ final class MediaDecryptor {
     }
 }
 
-/// Protects the reports in both directions.
+/// Encrypts the reports that Dolce sends and decrypts the reports that it receives.
 final class ControlChannel {
     private static let headerLength = 8
     private static let encryptedFlag: UInt32 = 0x8000_0000

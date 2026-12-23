@@ -6,7 +6,7 @@ enum ReceiverReport {
 
     static func alive(from source: UInt32) -> Data { packet(0x80, 201, source) }
 
-    /// The Mac stops the repeats of a still picture when it is acknowledged.
+    /// The Mac sends a still picture again and again until it gets this report.
     static func acknowledge(_ picture: UInt16, from source: UInt32) -> Data {
         let acknowledgement: UInt32 = 5
         return packet(0x80, applicationPacket, source, acknowledgement, UInt32(picture))
@@ -33,7 +33,7 @@ enum ReceiverReport {
     }
 }
 
-/// Measures how much the network delays the video. The Mac sets its bit rate from these reports.
+/// Measures the network delay of the video. The Mac uses these reports to set its bit rate.
 struct RateMonitor {
     private static let videoClock = 24_000.0
     private static let bandwidthInKilobits: UInt32 = 60_000

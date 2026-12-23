@@ -1,7 +1,7 @@
 import Foundation
 import Network
 
-/// Receives the Mac's video and sound over UDP on its own thread.
+/// Receives the video and the sound of the Mac through UDP. It has its own thread.
 final class MediaReceiver: @unchecked Sendable {
     static let videoPayload: UInt8 = 100
     private static let soundPayload: UInt8 = 101
@@ -171,7 +171,7 @@ final class MediaReceiver: @unchecked Sendable {
     private func sendVideoControl(_ report: Data) { videoSocket.send(videoControl.protect(report)) }
 }
 
-/// The Mac sends to the same port number that it uses itself.
+/// The Mac sends from a port and to a port with the same number.
 final class MediaSocket {
     let descriptor: Int32
     private var macAddress: sockaddr_in6
@@ -230,7 +230,7 @@ final class MediaSocket {
             bytes = Array(address.rawValue)
             result.sin6_scope_id = UInt32(address.interface?.index ?? 0)
         default:
-            throw RFBError.unreachable("The network gave no IP address.")
+            throw RFBError.unreachable("The network did not give an IP address.")
         }
         withUnsafeMutableBytes(of: &result.sin6_addr) { $0.copyBytes(from: bytes) }
         return result

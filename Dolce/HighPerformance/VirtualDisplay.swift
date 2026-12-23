@@ -3,7 +3,7 @@ import Foundation
 
 /// The display that the Mac creates for a High Performance session.
 struct VirtualDisplay: Equatable, Sendable {
-    /// Two Mac pixels for each point, in both directions.
+    /// Two Mac pixels for each point, horizontally and vertically.
     static let density = 2
 
     private static let largest = Self(width: 3840, height: 2160)
@@ -24,7 +24,7 @@ struct VirtualDisplay: Equatable, Sendable {
         self.height = height
     }
 
-    /// Uses the exact pixels of the screen when the Mac permits that size.
+    /// Uses the exact pixels of the screen if the Mac permits that size.
     init(fitting screen: CGSize) {
         let (long, short) = (max(screen.width, screen.height), min(screen.width, screen.height))
         let minimum = CGSize(
@@ -34,7 +34,7 @@ struct VirtualDisplay: Equatable, Sendable {
         let growth = max(1, minimum.width / long, minimum.height / short)
         let reduction = min(1, CGFloat(Self.largest.width) / (long * growth), CGFloat(Self.largest.height) / (short * growth))
         func even(_ value: CGFloat) -> Int { Int((value * growth * reduction / 2).rounded()) * 2 }
-        // The Mac's strips end two rows too early when this remainder is 2.
+        // If this remainder is 2, the strips from the Mac are two rows too short.
         let height = even(short)
         self.init(width: even(long), height: height % 64 == 2 ? height - 2 : height)
     }

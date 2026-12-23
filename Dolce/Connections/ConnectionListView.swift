@@ -5,6 +5,7 @@ struct ConnectionListView: View {
     @State private var browser = MacBrowser()
     @State private var editor: MacEditor.Draft?
     @State private var session: RemoteSession?
+    @State private var macToRepair: SavedMac?
     @Environment(\.scenePhase) private var scenePhase
 
     private var newNearby: [SavedMac.Address] {
@@ -17,44 +18,45 @@ struct ConnectionListView: View {
                 if !store.macs.isEmpty {
                     Section("My Macs") {
                         ForEach(store.macs) { mac in
-                            Button { open(mac) } label: {
-                                MacRow(
-                                    name: mac.name,
-                                    detail: mac.usesHighPerformance
-                                        ? String(localized: "\(mac.address.summary), High Performance")
-                                        : mac.address.summary
-                                )
-                            }
-                            .swipeActions {
-                                Button("Delete", systemImage: "trash", role: .destructive) { store.delete(mac) }
-                                Button("Edit", systemImage: "pencil") { edit(mac) }
-                            }
-                            .contextMenu {
-                                Button("Edit", systemImage: "pencil") { edit(mac) }
-                                Button("Delete", systemImage: "trash", role: .destructive) { store.delete(mac) }
+                            SavedMacRow(mac: mac) {
+                                open(mac)
+                            } edit: {
+                                edit(mac)
+                            } delete: {
+                                store.delete(mac)
                             }
                         }
                     }
                 }
-                Section {
-                    ForEach(newNearby, id: \.self) { address in
-                        Button { editor = MacEditor.Draft(address: address) } label: {
-                            MacRow(name: address.displayName, detail: String(localized: "Tap to set up"))
+                if !newNearby.isEmpty {
+                    Section("On This Network") {
+                        ForEach(newNearby, id: \.self) { address in
+                            Button { editor = MacEditor.Draft(address: address) } label: {
+                                LabeledContent {
+                                    Text("Set Up").foregroundStyle(.tint)
+                                } label: {
+                                    Label {
+                                        Text(address.displayName).font(.headline)
+                                    } icon: {
+                                        Image(systemName: "macbook").foregroundStyle(.tint)
+                                    }
+                                }
+                            }
+                            .foregroundStyle(.primary)
                         }
                     }
-                    if newNearby.isEmpty {
-                        Text(browser.isBlocked
-                            ? "Allow Local Network access for Dolce in Settings to find Macs."
-                            : "No other Macs found.")
-                            .foregroundStyle(.secondary)
-                    }
-                } header: {
-                    Text("On This Network")
-                } footer: {
-                    Text("On the Mac, turn on Screen Sharing in System Settings > General > Sharing.")
+                }
+                if !store.macs.isEmpty, newNearby.isEmpty, browser.isBlocked {
+                    Section { LocalNetworkLink() }
                 }
             }
-            .navigationTitle("Dolce")
+            .overlay {
+                if store.macs.isEmpty, newNearby.isEmpty {
+                    NoMacsView(isBlocked: browser.isBlocked) { editor = MacEditor.Draft() }
+                }
+            }
+            .animation(.default, value: newNearby)
+            .navigationTitle("Macs")
             .toolbar {
                 Button("Add Mac", systemImage: "plus") { editor = MacEditor.Draft() }
             }
@@ -67,7 +69,9 @@ struct ConnectionListView: View {
                 if draft.connectsAfterSaving { open(mac) }
             }
         }
-        .fullScreenCover(item: $session) { SessionView(session: $0) }
+        .fullScreenCover(item: $session, onDismiss: repairMac) { session in
+            SessionView(session: session) { macToRepair = session.mac }
+        }
         .onChange(of: scenePhase, initial: true) { _, phase in
             switch phase {
             case .active: browser.start()
@@ -78,32 +82,19 @@ struct ConnectionListView: View {
     }
 
     private func open(_ mac: SavedMac) {
-        guard let password = PasswordVault.password(for: mac.id) else { return edit(mac) }
+        guard let password = PasswordVault.password(for: mac.id) else { return edit(mac, connectsAfterSaving: true) }
         session = RemoteSession(mac: mac, password: password)
     }
 
-    private func edit(_ mac: SavedMac) {
-        editor = MacEditor.Draft(mac: mac, password: PasswordVault.password(for: mac.id) ?? "")
+    private func edit(_ mac: SavedMac, connectsAfterSaving: Bool = false) {
+        editor = MacEditor.Draft(
+            mac: mac, password: PasswordVault.password(for: mac.id) ?? "", connectsAfterSaving: connectsAfterSaving
+        )
     }
-}
 
-private struct MacRow: View {
-    let name: String
-    let detail: String
-
-    var body: some View {
-        HStack(spacing: 14) {
-            Image(systemName: "macbook")
-                .font(.title2)
-                .foregroundStyle(.tint)
-                .frame(width: 36)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(name).font(.headline)
-                Text(detail).font(.subheadline).foregroundStyle(Color.secondary)
-            }
-            Spacer(minLength: 0)
-        }
-        .contentShape(.rect)
-        .foregroundStyle(Color.primary)
+    private func repairMac() {
+        guard let mac = macToRepair else { return }
+        macToRepair = nil
+        edit(mac, connectsAfterSaving: true)
     }
 }

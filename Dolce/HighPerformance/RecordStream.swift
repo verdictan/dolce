@@ -9,7 +9,7 @@ struct RecordKeys {
     let key: [UInt8]
     let initializationVector: [UInt8]
 
-    /// The key message is a generation number, then the key and the vector, each encrypted alone.
+    /// The key message has a generation number, the key and the vector. The Mac encrypts the key and the vector separately.
     init(unwrapping message: [UInt8], with loginKey: [UInt8]) {
         let cipher = BlockCipher(.decrypt, key: loginKey, mode: .separateBlocks)
         let plain = cipher.update(Array(message[4...]))
@@ -51,7 +51,7 @@ final class BlockCipher {
     }
 }
 
-/// Apple's encrypted channel. Each record holds a length, a body, padding and a checksum.
+/// The encrypted channel of Apple. Each record has a length, a body, padding and a checksum.
 final class RecordStream: ByteReader, @unchecked Sendable {
     private static let blockSize = 16
     private static let lengthSize = 2

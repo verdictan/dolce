@@ -11,7 +11,7 @@ enum RFBEvent: Sendable {
     case ended(any Error)
 }
 
-/// Every function is safe from any thread.
+/// You can call each function from all threads.
 protocol RemoteClient: AnyObject, Sendable {
     func start()
     func stop()

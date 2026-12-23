@@ -1,6 +1,6 @@
 import AVFoundation
 
-/// Plays the Mac's sound. The Mac mutes its own speakers during a High Performance session.
+/// Plays the sound of the Mac. During a High Performance session, the speakers of the Mac are silent.
 final class SoundPlayer: @unchecked Sendable {
     private static let framesPerPacket: AVAudioFrameCount = 480
     private static let packetsBeforeStart = 8

@@ -58,7 +58,7 @@ final class FrameStore: Desktop, @unchecked Sendable {
         self.buffer = buffer
         self.texture = texture
         pixels = buffer.contents().bindMemory(to: UInt32.self, capacity: width * height)
-        // New GPU memory holds random colours. The buffer starts as black.
+        // New GPU memory contains random colors. Thus, make the buffer black first.
         markChanged(bounds)
         _ = presentChanges()
     }
@@ -85,7 +85,7 @@ final class FrameStore: Desktop, @unchecked Sendable {
         }
     }
 
-    /// Returns false when there is nothing new to show.
+    /// The result is false if there is no new picture.
     func presentChanges() -> Bool {
         guard !changes.isEmpty else { return false }
         if changes.count > Self.maximumSeparateCopies {
@@ -104,7 +104,7 @@ final class FrameStore: Desktop, @unchecked Sendable {
         }
         copy.endEncoding()
         commands.commit()
-        // The next update overwrites the buffer, so the copy must finish first.
+        // The next update writes to the same buffer. Thus, the copy must be complete first.
         commands.waitUntilCompleted()
         changes.removeAll(keepingCapacity: true)
         return true

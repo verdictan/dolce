@@ -1,0 +1,24 @@
+import SwiftUI
+
+struct NoMacsView: View {
+    let isBlocked: Bool
+    let add: () -> Void
+
+    var body: some View {
+        ContentUnavailableView {
+            Label("No Macs", systemImage: "macbook.slash")
+        } description: {
+            if isBlocked {
+                Text("Dolce needs access to your local network to find Macs.")
+            } else {
+                Text("On the Mac, open System Settings > General > Sharing. Then turn on Screen Sharing.")
+            }
+        } actions: {
+            if isBlocked {
+                LocalNetworkLink().buttonStyle(.glassProminent)
+            } else {
+                Button("Add Mac", action: add).buttonStyle(.glassProminent)
+            }
+        }
+    }
+}

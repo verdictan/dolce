@@ -5,7 +5,7 @@ enum ScrollPhase: UInt32, Sendable {
     case none = 0, began = 1, changed = 2, ended = 4
 }
 
-/// Messages that only a Mac understands.
+/// Only a Mac can read these messages.
 enum AppleMessage {
     static let miscellaneousStatus: UInt8 = 0x14
     static let pasteboard: UInt8 = 0x1F
@@ -61,7 +61,7 @@ enum AppleMessage {
     }
 }
 
-/// Reads the messages that both client types share. The message type byte is already read.
+/// Reads the messages that the two client types have in common. Read the message type byte before you call it.
 struct AppleMessageReader {
     let reader: any ByteReader
     let send: (Data) -> Void

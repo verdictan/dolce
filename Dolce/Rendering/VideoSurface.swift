@@ -38,7 +38,7 @@ final class VideoSurface: Desktop, @unchecked Sendable {
         textureCache = cache
     }
 
-    /// Draws the changed strips over the previous picture. Later commands on the same queue see the complete result.
+    /// Draws the changed strips on top of the previous picture. Subsequent commands on the same queue get the full result.
     func show(_ strips: [Int: CVPixelBuffer]) -> Bool {
         let pass = MTLRenderPassDescriptor()
         pass.colorAttachments[0].texture = texture

@@ -1,7 +1,7 @@
 import Foundation
 import Network
 
-/// Decoder state belongs to the protocol thread. Send functions are safe from any thread.
+/// Only the protocol thread uses the decoder state. You can call the send functions from all threads.
 final class RFBClient: RemoteClient, @unchecked Sendable {
     private static let connectTimeout: TimeInterval = 15
     private static let maximumMessageLength = 64 << 20
@@ -85,7 +85,7 @@ final class RFBClient: RemoteClient, @unchecked Sendable {
 
     private func startUpdates(of store: FrameStore) {
         stream.send(ClientMessage.updateRequest(store.bounds))
-        // A Mac answers normal requests for a physical display late, but pushes at once.
+        // For a physical display, a Mac answers normal requests late, but sends pushed updates immediately.
         stream.send(AppleMessage.pushUpdates(of: store.bounds, everyMicroseconds: 0))
     }
 
@@ -163,7 +163,8 @@ final class RFBClient: RemoteClient, @unchecked Sendable {
     private func decodeCursor(_ rectangle: PixelRectangle) throws {
         let (width, height) = (rectangle.width, rectangle.height)
         guard width <= 1024, height <= 1024 else { throw RFBError.corruptData("cursor size") }
-        var pixels = try stream.read(width * height * 4).withMemoryRebound(to: UInt32.self) { Array($0) }
+        let colors = try stream.read(width * height * 4)
+        var pixels = (0..<width * height).map { colors.loadUnaligned(fromByteOffset: $0 * 4, as: UInt32.self) }
         let maskStride = (width + 7) / 8
         let mask = try stream.read(maskStride * height)
         for row in 0..<height {

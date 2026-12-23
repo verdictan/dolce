@@ -9,7 +9,7 @@
 		<string>_rfb._tcp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Dolce finds and connects to Macs on your network.</string>
+	<string>Dolce uses your local network to find Macs and to connect to them.</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 </dict>

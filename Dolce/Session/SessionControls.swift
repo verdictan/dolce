@@ -3,121 +3,69 @@ import SwiftUI
 struct SessionControls: View {
     @Bindable var session: RemoteSession
     let close: () -> Void
-    @State private var isExpanded = false
+    @AppStorage("controlsCorner") private var corner = ControlsCorner.bottomTrailing
+    @AppStorage("showsControls") private var isExpanded = true
+    @State private var dragOffset = CGSize.zero
+    @State private var isShowingGestures = false
+    @Namespace private var glass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: 8) {
-            if isExpanded || session.isKeyboardVisible {
-                ScrollView(.horizontal) {
-                    HStack(spacing: 4) {
-                        ForEach(ModifierKey.allCases) { modifier in
-                            KeyButton(
-                                title: modifier.title, symbolName: modifier.symbolName,
-                                isOn: session.stickyModifiers.contains(modifier)
-                            ) { session.toggleSticky(modifier) }
-                        }
-                        Divider().frame(height: 24)
-                        KeyButton(title: "Escape", symbolName: "escape") { session.press(Keysym.escape) }
-                        KeyButton(title: "Tab", symbolName: "arrow.right.to.line") { session.press(Keysym.tab) }
-                        KeyButton(title: "Left", symbolName: "arrow.left") { session.press(Keysym.left) }
-                        KeyButton(title: "Down", symbolName: "arrow.down") { session.press(Keysym.down) }
-                        KeyButton(title: "Up", symbolName: "arrow.up") { session.press(Keysym.up) }
-                        KeyButton(title: "Right", symbolName: "arrow.right") { session.press(Keysym.right) }
+        GeometryReader { proxy in
+            GlassEffectContainer {
+                VStack(alignment: corner.alignment.horizontal) {
+                    if corner.isTop { bar(in: proxy.size) }
+                    if session.isKeyboardVisible {
+                        KeyRow(session: session)
+                            .glassEffect(.regular.interactive(), in: .capsule)
+                            .glassEffectID("keys", in: glass)
                     }
-                    .padding(.horizontal, 8)
+                    if !corner.isTop { bar(in: proxy.size) }
                 }
-                .scrollIndicators(.hidden)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: 520)
-                .glassEffect(.regular.interactive(), in: .capsule)
+            }
+            .offset(dragOffset)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: corner.alignment)
+        }
+        .padding()
+        .animation(reduceMotion ? nil : .snappy, value: isExpanded)
+        .animation(reduceMotion ? nil : .snappy, value: session.isKeyboardVisible)
+        .sheet(isPresented: $isShowingGestures) { GestureGuide(session: session) }
+    }
 
-                HStack(spacing: 4) {
-                    KeyButton(title: "Keyboard", symbolName: "keyboard", isOn: session.isKeyboardVisible) {
-                        session.isKeyboardVisible.toggle()
-                    }
-                    SessionMenu(session: session, close: close)
-                    KeyButton(title: "Hide Controls", symbolName: "chevron.right") {
-                        session.isKeyboardVisible = false
-                        isExpanded = false
-                    }
+    private func bar(in size: CGSize) -> some View {
+        HStack(spacing: 0) {
+            if isExpanded {
+                GlassKey("Disconnect", symbolName: "xmark", action: close)
+                GlassKey("Keyboard", symbolName: "keyboard", isOn: session.isKeyboardVisible) {
+                    session.isKeyboardVisible.toggle()
                 }
-                .padding(.horizontal, 6)
-                .glassEffect(.regular.interactive(), in: .capsule)
+                ShortcutsMenu(session: session)
+                OptionsMenu(session: session, corner: $corner) { isShowingGestures = true }
+                GlassKey("Hide Controls", symbolName: corner.isLeading ? "chevron.left" : "chevron.right") {
+                    session.isKeyboardVisible = false
+                    isExpanded = false
+                }
             } else {
-                KeyButton(title: "Show Controls", symbolName: "ellipsis") { isExpanded = true }
-                    .glassEffect(.regular.interactive(), in: .circle)
-                    .opacity(0.7)
+                GlassKey("Show Controls", symbolName: "ellipsis") { isExpanded = true }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .trailing)
-        .padding(12)
-        .animation(.snappy(duration: 0.2), value: isExpanded)
+        .padding(.horizontal, isExpanded ? 4 : 0)
+        .glassEffect(.regular.interactive(), in: .capsule)
+        .glassEffectID("bar", in: glass)
+        .highPriorityGesture(moveGesture(in: size))
     }
-}
 
-private struct KeyButton: View {
-    let title: LocalizedStringResource
-    let symbolName: String
-    var isOn = false
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Label { Text(title) } icon: { Image(systemName: symbolName) }
-                .labelStyle(.iconOnly)
-                .font(.body.weight(.medium))
-                .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
-                .frame(width: 44, height: 44)
-                .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(isOn ? .isSelected : [])
-    }
-}
-
-private struct SessionMenu: View {
-    @Bindable var session: RemoteSession
-    let close: () -> Void
-
-    var body: some View {
-        Menu {
-            Section("Shortcuts") {
-                shortcut("Spotlight", "magnifyingglass", Keysym.space, [.command])
-                shortcut("Switch App", "square.on.square", Keysym.tab, [.command])
-                shortcut("Mission Control", "rectangle.3.group", Keysym.up, [.control])
-                shortcut("Lock Screen", "lock", 0x71, [.control, .command])
-            }
-            Section {
-                Button("Send Clipboard to Mac", systemImage: "doc.on.clipboard") {
-                    if let text = UIPasteboard.general.string { session.sendClipboard(text) }
-                }
-                Button("Fit to Screen", systemImage: "arrow.down.right.and.arrow.up.left") {
-                    session.display?.resetZoom()
-                }
-                Picker("Pointer", systemImage: "cursorarrow", selection: $session.pointerMode) {
-                    ForEach(PointerMode.allCases) { mode in
-                        Label { Text(mode.title) } icon: { Image(systemName: mode.symbolName) }
-                    }
-                }
-                .pickerStyle(.menu)
-                if !session.mac.usesHighPerformance {
-                    Toggle("Wide Color (P3)", systemImage: "paintpalette", isOn: $session.usesWideColor)
+    private func moveGesture(in size: CGSize) -> some Gesture {
+        DragGesture(minimumDistance: 12, coordinateSpace: .global)
+            .onChanged { dragOffset = $0.translation }
+            .onEnded { drag in
+                let end = drag.predictedEndTranslation
+                let isTop = corner.isTop ? end.height < size.height / 2 : end.height < -size.height / 2
+                let isLeading = corner.isLeading ? end.width < size.width / 3 : end.width < -size.width / 3
+                withAnimation(reduceMotion ? nil : .snappy) {
+                    corner = ControlsCorner(isTop: isTop, isLeading: isLeading)
+                    dragOffset = .zero
                 }
             }
-            Button("Disconnect", systemImage: "xmark.circle", role: .destructive, action: close)
-        } label: {
-            Label("Session Menu", systemImage: "ellipsis.circle")
-                .labelStyle(.iconOnly)
-                .font(.body.weight(.medium))
-                .frame(width: 44, height: 44)
-                .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func shortcut(
-        _ title: LocalizedStringKey, _ symbolName: String, _ keysym: UInt32, _ modifiers: [ModifierKey]
-    ) -> some View {
-        Button(title, systemImage: symbolName) { session.press(keysym, with: modifiers) }
     }
 }

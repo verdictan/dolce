@@ -1,4 +1,4 @@
-/// Montgomery exponentiation on big-endian numbers with an odd modulus.
+/// Montgomery exponentiation for big-endian numbers. The modulus must be odd.
 enum ModularExponentiation {
     static func power(base: [UInt8], exponent: [UInt8], modulus: [UInt8]) -> [UInt8]? {
         let limbCount = (modulus.count + 3) / 4

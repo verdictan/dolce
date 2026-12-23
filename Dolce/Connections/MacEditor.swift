@@ -8,7 +8,7 @@ struct MacEditor: View {
         var port = String(SavedMac.Address.standardPort)
         var username = ""
         var password = ""
-        var usesHighPerformance = false
+        var mode = ConnectionMode.standard
         var discovered: SavedMac.Address?
         var connectsAfterSaving = true
 
@@ -18,13 +18,13 @@ struct MacEditor: View {
             name = address?.displayName ?? ""
         }
 
-        init(mac: SavedMac, password: String) {
+        init(mac: SavedMac, password: String, connectsAfterSaving: Bool) {
             id = mac.id
             name = mac.name
             username = mac.username
-            usesHighPerformance = mac.usesHighPerformance
+            mode = mac.mode
             self.password = password
-            connectsAfterSaving = false
+            self.connectsAfterSaving = connectsAfterSaving
             switch mac.address {
             case .bonjour: discovered = mac.address
             case .host(let host, let port):
@@ -46,50 +46,74 @@ struct MacEditor: View {
             guard !username.isEmpty, !password.isEmpty else { return nil }
             return SavedMac(
                 id: id, name: name.isEmpty ? address.displayName : name, address: address, username: username,
-                usesHighPerformance: usesHighPerformance
+                usesHighPerformance: mode == .highPerformance
             )
         }
     }
+
+    private enum Field { case name, host, port, username, password }
 
     @State var draft: Draft
     let save: (SavedMac, String) throws -> Void
     let onSaved: (SavedMac) -> Void
     @Environment(\.dismiss) private var dismiss
+    @FocusState private var focus: Field?
     @State private var failure: String?
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("Mac") {
-                    TextField("Name", text: $draft.name)
+                Section {
                     if draft.discovered == nil {
                         TextField("Address", text: $draft.host, prompt: Text("Host name or IP address"))
                             .keyboardType(.URL)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
-                        TextField("Port", text: $draft.port).keyboardType(.numberPad)
+                            .focused($focus, equals: .host)
+                        LabeledContent("Port") {
+                            TextField("Port", text: $draft.port)
+                                .keyboardType(.numberPad)
+                                .multilineTextAlignment(.trailing)
+                                .focused($focus, equals: .port)
+                        }
                     }
+                    TextField("Name", text: $draft.name, prompt: Text("Name (optional)"))
+                        .focused($focus, equals: .name)
                 }
                 Section {
                     TextField("User Name", text: $draft.username)
                         .textContentType(.username)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                    SecureField("Password", text: $draft.password).textContentType(.password)
+                        .focused($focus, equals: .username)
+                    SecureField("Password", text: $draft.password)
+                        .textContentType(.password)
+                        .focused($focus, equals: .password)
+                        .submitLabel(.go)
                 } header: {
                     Text("Mac Account")
                 } footer: {
-                    Text(draft.usesHighPerformance
-                        ? "The login, screen, sound and key presses are encrypted."
-                        : "The login is encrypted. The screen and key presses are not, so use a VPN outside your own network.")
+                    Text("Use the name and password that you use to log in to the Mac. Dolce keeps the password in the Keychain of this device.")
                 }
                 Section {
-                    Toggle("High Performance", isOn: $draft.usesHighPerformance)
+                    Picker("Mode", selection: $draft.mode) {
+                        ForEach(ConnectionMode.allCases) { mode in
+                            VStack(alignment: .leading) {
+                                Text(mode.title)
+                                Text(mode.summary).font(.subheadline).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                } header: {
+                    Text("Mode")
                 } footer: {
-                    Text("Smooth video up to 60 frames per second, with the Mac's sound. The Mac's own screen goes blank, and its windows move to a display that fits this device. Needs a Mac with Apple silicon.")
+                    Text(draft.mode.details)
                 }
-                if let failure { Text(failure).foregroundStyle(.red) }
             }
+            .submitLabel(.next)
+            .onSubmit(focusNextField)
             .navigationTitle(draft.name.isEmpty ? String(localized: "Add Mac") : draft.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -98,6 +122,21 @@ struct MacEditor: View {
                     Button(draft.connectsAfterSaving ? "Connect" : "Save", action: submit).disabled(draft.mac == nil)
                 }
             }
+            .alert("Cannot Save", isPresented: .constant(failure != nil), presenting: failure) { _ in
+                Button("OK") { failure = nil }
+            } message: {
+                Text($0)
+            }
+        }
+    }
+
+    private func focusNextField() {
+        if focus == .password { return submit() }
+        focus = switch focus {
+        case .host, .port: .name
+        case .name: .username
+        case .username: .password
+        default: nil
         }
     }
 

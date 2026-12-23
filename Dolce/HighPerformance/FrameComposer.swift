@@ -1,7 +1,7 @@
 import CoreVideo
 import Foundation
 
-/// Shows the strips of one frame together. A frame holds only the strips that changed, and nothing tells how many.
+/// Shows the strips of one frame together. A frame has only the changed strips, and the Mac does not send their quantity.
 final class FrameComposer: @unchecked Sendable {
     private static let pauseInMotion: DispatchTimeInterval = .milliseconds(4)
     private static let pauseForSmallChange: DispatchTimeInterval = .milliseconds(1)

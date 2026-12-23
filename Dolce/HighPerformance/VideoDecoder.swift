@@ -9,7 +9,7 @@ final class VideoDecoder {
 
     deinit { if let session { VTDecompressionSessionInvalidate(session) } }
 
-    /// `completion` runs on a VideoToolbox thread. It gets nil when the picture cannot be decoded.
+    /// `completion` runs on a VideoToolbox thread. It gets nil if VideoToolbox cannot decode the picture.
     func decode(_ picture: CodedPicture, completion: @escaping @Sendable (CVPixelBuffer?) -> Void) throws {
         let sets = picture.parameterSets
         if sets.count == CodedPicture.ParameterSet.allCases.count, sets != parameterSets { try open(sets) }

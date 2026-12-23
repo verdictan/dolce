@@ -1,6 +1,6 @@
 import Foundation
 
-/// Large moving areas arrive in 15-bit colour. Exact pixels replace them when the motion ends.
+/// Large areas in motion arrive in 15-bit color. Exact pixels replace them after the motion stops.
 final class MotionPolicy: @unchecked Sendable {
     enum Change {
         case startReducedColor

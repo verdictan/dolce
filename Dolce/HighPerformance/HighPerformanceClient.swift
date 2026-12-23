@@ -1,11 +1,11 @@
 import Foundation
 import Network
 
-/// Apple's High Performance mode. The Mac moves its windows to a virtual display and sends that display as video.
-/// Negotiation state belongs to the protocol thread.
+/// The High Performance mode of Apple. The Mac moves its windows to a virtual display and sends that display as video.
+/// Only the protocol thread uses the negotiation state.
 final class HighPerformanceClient: RemoteClient, @unchecked Sendable {
     private enum Encoding: Int32, CaseIterable {
-        // The first entry stops the Mac from sending pixels on this connection.
+        // Because of the first entry, the Mac does not send pixels through this connection.
         case mediaStream = 1010
         case raw = 0
         case pointerPosition = 0x44C
@@ -140,7 +140,7 @@ final class HighPerformanceClient: RemoteClient, @unchecked Sendable {
         }
     }
 
-    /// The name field starts with flags and one bit for each message type that the Mac accepts.
+    /// The name field starts with flags. Then it has one bit for each message type that the Mac accepts.
     private func readCapabilities(_ field: [UInt8]) throws {
         let (bitmapStart, nameStart) = (6, 22)
         let message = Self.displayConfigurationMessage
@@ -241,7 +241,7 @@ final class HighPerformanceClient: RemoteClient, @unchecked Sendable {
         send(target.configurationMessage(refreshRate: refreshRate))
     }
 
-    /// The Mac stops the pointer updates after each layout until the viewer asks again.
+    /// After each layout, the Mac stops the pointer updates until the viewer asks for them again.
     private func rearm() {
         send(AppleMessage.pushUpdates(of: Self.onePixel, everyMicroseconds: Self.idlePushInterval))
     }
@@ -279,13 +279,13 @@ final class HighPerformanceClient: RemoteClient, @unchecked Sendable {
         }
     }
 
-    /// After a quick reconnect the Mac names its ports twice. A second offer would stop the capture that just starts.
+    /// After a fast second connection, the Mac sends its ports two times. A second offer stops the new capture.
     private var isRepeat: Bool {
         guard let lastOffer, lastOffer.display == layout?.size else { return false }
         return isOfferOpen || ContinuousClock.now - lastOffer.time < Self.repeatedPortsWindow
     }
 
-    /// The Mac takes one offer each time it names its ports.
+    /// The Mac accepts one offer each time it sends its ports.
     private func offerMedia() throws {
         guard let ports, let layout, !isOfferOpen, phase == .ready else { return }
         self.ports = nil

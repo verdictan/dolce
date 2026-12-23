@@ -1,7 +1,7 @@
 import Foundation
 import Network
 
-/// Blocking reader. Only the protocol thread calls the read functions.
+/// The read functions block the thread. Only the protocol thread calls them.
 final class ByteStream: ByteReader, @unchecked Sendable {
     private final class Mailbox: @unchecked Sendable {
         var data: Data?
@@ -57,7 +57,9 @@ final class ByteStream: ByteReader, @unchecked Sendable {
         if case .posix(.ECONNREFUSED) = error {
             throw RFBError.unreachable("Turn on Screen Sharing in System Settings > General > Sharing.")
         }
-        if let error { throw RFBError.unreachable(error.localizedDescription) }
+        if error != nil {
+            throw RFBError.unreachable("Make sure that the address is correct and that the Mac is on.")
+        }
         if result == .timedOut { throw RFBError.timedOut }
     }
 
@@ -81,7 +83,7 @@ final class ByteStream: ByteReader, @unchecked Sendable {
         return UnsafeRawBufferPointer(start: storage + head, count: count)
     }
 
-    /// Returns as soon as some bytes are there. They stay valid until the next read.
+    /// Gives the bytes that are available, and waits only if there are none. They stay valid until the next read.
     func readAvailable(atMost limit: Int) throws -> UnsafeRawBufferPointer {
         if head == tail {
             makeRoom(for: 0)

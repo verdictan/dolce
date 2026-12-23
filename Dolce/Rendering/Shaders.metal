@@ -76,7 +76,7 @@ vertex float4 videoVertex(uint index [[vertex_id]]) {
     return float4(index == 1 ? 3 : -1, index == 2 ? 3 : -1, 0, 1);
 }
 
-/// A strip can have extra rows and columns at the end, so this copies pixel by pixel and does not scale.
+/// A strip can have more rows and columns than necessary at the end. Thus, this function copies each pixel and does not scale.
 fragment float4 videoFragment(float4 position [[position]], constant uint &firstRow [[buffer(0)]],
                               texture2d<float> brightness [[texture(0)]],
                               texture2d<float> color [[texture(1)]]) {

@@ -19,7 +19,7 @@ final class Inflater {
         output.deallocate()
     }
 
-    /// Unpacks while the bytes arrive. The result stays valid until the next call.
+    /// Decompresses the bytes while they arrive. The result stays valid until the next call.
     func inflate(_ length: Int, from source: ByteStream, limit: Int) throws -> UnsafeRawBufferPointer {
         let needed = limit + 1
         if needed > capacity {

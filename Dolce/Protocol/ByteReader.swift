@@ -1,7 +1,7 @@
 import Foundation
 
 protocol ByteReader: AnyObject {
-    /// The returned bytes stay valid until the next read.
+    /// The bytes stay valid until the next read.
     func read(_ count: Int) throws -> UnsafeRawBufferPointer
 }
 
