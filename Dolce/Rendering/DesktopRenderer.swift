@@ -85,7 +85,9 @@ final class DesktopRenderer {
 
         if let cursorTexture {
             let position = viewport.screenPoint(pointer)
-            let scale = viewport.scale * CGFloat(cursorShape.desktopPixelsPerPixel)
+            let sizeOnDesktop = viewport.scale * CGFloat(cursorShape.desktopPixelsPerPixel)
+            let smallestReadableSize = layer.contentsScale / CGFloat(cursorShape.pixelsPerPoint)
+            let scale = max(sizeOnDesktop, smallestReadableSize)
             let rectangle = CGRect(
                 x: position.x - CGFloat(cursorShape.hotspotX) * scale,
                 y: position.y - CGFloat(cursorShape.hotspotY) * scale,
@@ -177,6 +179,8 @@ final class DesktopRenderer {
             context.setLineJoin(.round)
             context.drawPath(using: .fillStroke)
         }
-        return CursorShape(width: width, height: height, hotspotX: 2, hotspotY: 2, premultipliedBGRA: pixels)
+        return CursorShape(
+            width: width, height: height, hotspotX: 2, hotspotY: 2, pixelsPerPoint: 2, premultipliedBGRA: pixels
+        )
     }()
 }

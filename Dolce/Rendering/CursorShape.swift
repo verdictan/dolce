@@ -4,5 +4,6 @@ struct CursorShape: Sendable {
     var hotspotX: Int
     var hotspotY: Int
     var desktopPixelsPerPixel = 1
+    var pixelsPerPoint = 1
     var premultipliedBGRA: [UInt32]
 }
