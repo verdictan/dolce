@@ -46,9 +46,8 @@ final class Inflater {
     static func inflate(_ input: UnsafeRawBufferPointer, size: Int) throws -> [UInt8] {
         guard size > 0 else { return [] }
         var stream = z_stream()
-        guard inflateInit_(&stream, ZLIB_VERSION, Int32(MemoryLayout<z_stream>.size)) == Z_OK else {
-            throw RFBError.corruptData("compressed data")
-        }
+        let status = inflateInit_(&stream, ZLIB_VERSION, Int32(MemoryLayout<z_stream>.size))
+        precondition(status == Z_OK)
         defer { inflateEnd(&stream) }
         stream.next_in = UnsafeMutablePointer(mutating: input.bindMemory(to: UInt8.self).baseAddress)
         stream.avail_in = UInt32(input.count)

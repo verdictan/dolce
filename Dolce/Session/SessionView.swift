@@ -23,7 +23,7 @@ struct SessionView: View {
             case .connected:
                 TrackpadHint(session: session)
                 SessionControls(session: session, close: close)
-                if session.isStandardFallback { StandardModeNotice() }
+                if session.isStandardFallback { StandardModeNotice(timing: session.timing) }
             case .failed(let message):
                 FailureView(message: message, retry: session.connect, edit: edit, close: close)
             }

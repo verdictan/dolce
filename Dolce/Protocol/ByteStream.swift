@@ -3,10 +3,27 @@ import Network
 
 /// The read functions block the thread. Only the protocol thread calls them.
 final class ByteStream: ByteReader, @unchecked Sendable {
-    private final class Mailbox: @unchecked Sendable {
+    final class Mailbox: @unchecked Sendable {
         var data: Data?
         var error: NWError?
         let ready = DispatchSemaphore(value: 0)
+
+        func record(_ state: NWConnection.State) {
+            switch state {
+            case .ready:
+                error = nil
+                ready.signal()
+            case .failed(let reason), .waiting(let reason):
+                error = reason
+                if case .failed = state { ready.signal() }
+                if case .posix(.ECONNREFUSED) = reason { ready.signal() }
+            case .cancelled:
+                error = .posix(.ECANCELED)
+                ready.signal()
+            default:
+                break
+            }
+        }
     }
 
     private static let maximumReceive = 1 << 20
@@ -34,33 +51,22 @@ final class ByteStream: ByteReader, @unchecked Sendable {
 
     func open(timeout: TimeInterval) throws {
         let mailbox = Mailbox()
-        connection.stateUpdateHandler = { state in
-            switch state {
-            case .ready:
-                mailbox.error = nil
-                mailbox.ready.signal()
-            case .failed(let error), .waiting(let error):
-                mailbox.error = error
-                if case .failed = state { mailbox.ready.signal() }
-                if case .posix(.ECONNREFUSED) = error { mailbox.ready.signal() }
-            case .cancelled:
-                mailbox.error = .posix(.ECANCELED)
-                mailbox.ready.signal()
-            default:
-                break
-            }
-        }
+        connection.stateUpdateHandler = mailbox.record
         connection.start(queue: queue)
         let result = mailbox.ready.wait(timeout: .now() + timeout)
         let error = queue.sync { mailbox.error }
         queue.async { [connection] in connection.stateUpdateHandler = nil }
+        if let failure = Self.failure(error, result) { throw failure }
+    }
+
+    static func failure(_ error: NWError?, _ result: DispatchTimeoutResult) -> RFBError? {
         if case .posix(.ECONNREFUSED) = error {
-            throw RFBError.unreachable(String(localized: "Turn on Screen Sharing in System Settings > General > Sharing."))
+            return .unreachable(String(localized: "Turn on Screen Sharing in System Settings > General > Sharing."))
         }
         if error != nil {
-            throw RFBError.unreachable(String(localized: "Make sure that the address is correct and that the Mac is on."))
+            return .unreachable(String(localized: "Make sure that the address is correct and that the Mac is on."))
         }
-        if result == .timedOut { throw RFBError.timedOut }
+        return result == .timedOut ? .timedOut : nil
     }
 
     func close() {

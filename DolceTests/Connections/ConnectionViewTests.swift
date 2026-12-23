@@ -1,0 +1,390 @@
+import dnssd
+import Network
+import SwiftUI
+import XCTest
+@testable import Dolce
+
+@MainActor
+final class SmallViewTests: XCTestCase {
+    private var screen: Screen!
+    private var calls: [String] = []
+
+    override func tearDown() async throws { screen?.close() }
+
+    func testLocalNetworkLink() {
+        var opened: URL?
+        screen = Screen(LocalNetworkLink().environment(\.openURL, OpenURLAction {
+            opened = $0
+            return .handled
+        }))
+        screen.press("Open Local Network Settings")
+        XCTAssertEqual(opened?.absoluteString, UIApplication.openSettingsURLString)
+    }
+
+    func testNoMacs() {
+        screen = Screen(NoMacsView(isBlocked: false) { self.calls.append("add") })
+        screen.press("Add Mac")
+        XCTAssertEqual(calls, ["add"])
+        screen.close()
+        screen = Screen(NoMacsView(isBlocked: true) {})
+        screen.waitFor("Dolce needs access to your local network")
+        screen.waitFor("Open Local Network Settings")
+    }
+
+    func testPageDots() {
+        screen = Screen(PageDots(count: 3, current: 1))
+        screen.waitFor("Mac 2 of 3")
+        screen.close()
+        screen = Screen(PageDots(count: 100, current: 1).frame(width: 60))
+        screen.waitFor("Mac 2 of 100")
+    }
+
+    func testUnreadableMacs() {
+        screen = Screen(UnreadableMacsView { self.calls.append("delete") })
+        screen.press("Delete List")
+        screen.answerAlert("Delete the list of saved Macs?", "Delete List")
+        XCTAssertEqual(calls, ["delete"])
+    }
+
+    func testPageMenu() {
+        screen = Screen(VStack {
+            MacPageMenu(
+                open: { self.calls.append("open") }, edit: { self.calls.append("edit") },
+                delete: { self.calls.append("delete") }
+            )
+        })
+        for button in ["Connect", "Edit", "Delete"] { screen.press(button) }
+        XCTAssertEqual(calls, ["open", "edit", "delete"])
+    }
+}
+
+@MainActor
+final class MacEditorTests: XCTestCase {
+    private var screen: Screen!
+    private var saved: [(mac: SavedMac, password: String)] = []
+    private var finished: [SavedMac] = []
+    private var deletions = 0
+    private var failure: (any Error)?
+
+    override func tearDown() async throws { screen?.close() }
+
+    private func show(_ draft: MacEditor.Draft) {
+        screen = Screen(MacEditor(draft: draft) { mac, password in
+            if let failure = self.failure { throw failure }
+            self.saved.append((mac, password))
+        } delete: {
+            if let failure = self.failure { throw failure }
+            self.deletions += 1
+        } onSaved: {
+            self.finished.append($0)
+        })
+    }
+
+    private func field(_ label: String) -> UITextField? {
+        screen.views(UITextField.self).first { $0.accessibilityLabel == label || $0.placeholder == label }
+    }
+
+    private func submit(_ field: UITextField) {
+        field.insertText("\n")
+        screen.layOut()
+    }
+
+    private var savedDraft: MacEditor.Draft {
+        MacEditor.Draft(
+            mac: SavedMac(id: UUID(), name: "Studio", address: .host("a", port: 5900), username: "ada", usesHighPerformance: true),
+            password: "secret", connectsAfterSaving: false
+        )
+    }
+
+    func testReturnMovesThroughTheFieldsAndSaves() throws {
+        show(MacEditor.Draft())
+        waitUntil { screen.views(UITextField.self).count == 5 }
+        let fields = screen.views(UITextField.self)
+        let (host, port, name, username, password) = (fields[0], fields[1], fields[2], fields[3], fields[4])
+        host.becomeFirstResponder()
+        screen.layOut()
+        host.insertText("10.0.0.2")
+        submit(host)
+        waitUntil { name.isFirstResponder }
+        port.becomeFirstResponder()
+        screen.layOut()
+        submit(port)
+        waitUntil { name.isFirstResponder }
+        submit(name)
+        waitUntil { username.isFirstResponder }
+        username.insertText("ada")
+        submit(username)
+        waitUntil { password.isFirstResponder }
+        password.insertText("secret")
+        screen.layOut()
+        submit(password)
+        XCTAssertEqual(saved.count, 1)
+        XCTAssertEqual(saved.first?.mac.address, .host("10.0.0.2", port: 5900))
+        XCTAssertEqual(saved.first?.password, "secret")
+        XCTAssertEqual(finished, saved.map(\.mac))
+    }
+
+    func testAnIncompleteDraftDoesNotSave() {
+        show(MacEditor.Draft())
+        waitUntil { screen.views(UITextField.self).count == 5 }
+        let password = screen.views(UITextField.self)[4]
+        password.becomeFirstResponder()
+        screen.layOut()
+        submit(password)
+        XCTAssertEqual(saved.count, 0)
+    }
+
+    func testSaveButtonAndFailure() {
+        failure = RFBError.timedOut
+        show(savedDraft)
+        screen.press("Save")
+        screen.answerAlert("Cannot Complete", "OK")
+        XCTAssertEqual(finished, [])
+        failure = nil
+        screen.press("Save")
+        XCTAssertEqual(finished.map(\.name), ["Studio"])
+    }
+
+    func testAcknowledgements() {
+        show(savedDraft)
+        screen.press("Acknowledgements")
+        screen.waitFor("Permission is hereby granted")
+    }
+
+    func testDelete() {
+        failure = RFBError.timedOut
+        show(savedDraft)
+        screen.press("Delete Mac")
+        screen.answerAlert("Delete Studio?", "Delete")
+        screen.answerAlert("Cannot Complete", "OK")
+        XCTAssertEqual(deletions, 0)
+        failure = nil
+        screen.press("Delete Mac")
+        screen.answerAlert("Delete Studio?", "Delete")
+        XCTAssertEqual(deletions, 1)
+    }
+
+    func testDiscoveredMacInStandardMode() {
+        var draft = MacEditor.Draft(address: .bonjour(name: "Mini", type: "_rfb._tcp", domain: "local."))
+        draft.keepsMacScreenOn = true
+        show(draft)
+        screen.waitFor("Mini")
+        screen.waitFor("You get an exact picture without sound.")
+        XCTAssertEqual(screen.views(UITextField.self).count, 2)
+        XCTAssertFalse(screen.shows("Delete Mac"))
+        screen.press("Cancel")
+    }
+}
+
+@MainActor
+final class MacPagerTests: XCTestCase {
+    private final class Model {
+        var current: MacPage.ID?
+        var calls: [String] = []
+    }
+
+    private let storage = Storage()
+    private let model = Model()
+    private var screen: Screen!
+
+    override func tearDown() async throws {
+        screen?.close()
+        storage.delete()
+    }
+
+    private func mac(_ name: String) -> SavedMac {
+        SavedMac(id: UUID(), name: name, address: .host(name, port: 5900), username: "a", usesHighPerformance: true)
+    }
+
+    private func pager(_ pages: [MacPage]) -> some View {
+        MacPager(
+            pages: pages, pictures: storage.pictures,
+            current: Binding { self.model.current } set: { self.model.current = $0 },
+            open: { self.model.calls.append("open \($0.name)") }, edit: { self.model.calls.append("edit \($0.name)") },
+            delete: { self.model.calls.append("delete \($0.name)") }
+        )
+    }
+
+    func testPages() async {
+        let first = mac("One")
+        await storage.pictures.save(makeImage(), for: first.id)
+        screen = Screen(pager([.saved(first), .nearby(.bonjour(name: "Two", type: "t", domain: "d"))]))
+        screen.press("Connect to One")
+        screen.press("Edit One")
+        XCTAssertEqual(model.calls, ["open One", "edit One"])
+        screen.press("Set up Two")
+        XCTAssertEqual(model.calls.count, 2, "The first tap only shows the Mac")
+        XCTAssertEqual(model.current, .nearby(.bonjour(name: "Two", type: "t", domain: "d")))
+    }
+
+    func testRegularSizeClassWithoutMotion() {
+        screen = Screen(
+            pager([.saved(mac("One")), .nearby(.bonjour(name: "Two", type: "t", domain: "d"))])
+                .environment(\.horizontalSizeClass, .regular).environment(\.verticalSizeClass, .regular)
+                .environment(\.dynamicTypeSize, .accessibility3),
+            size: CGSize(width: 1024, height: 768)
+        )
+        screen.waitFor("Mac 1 of 2")
+        screen.waitFor("Connect to One")
+    }
+
+    func testDeleteFromTheConfirmation() {
+        let page = MacPageView(
+            page: .saved(mac("One")), pictures: storage.pictures, open: {}, edit: { _ in },
+            delete: { self.model.calls.append("delete \($0.name)") }, isConfirmingDelete: true
+        )
+        screen = Screen(page)
+        screen.answerAlert("Delete One?", "Delete")
+        XCTAssertEqual(model.calls, ["delete One"])
+    }
+}
+
+@MainActor
+final class MacsViewTests: XCTestCase {
+    private let storage = Storage()
+    private let browser = MacBrowser { FakeServiceBrowser() }
+    private var clients: [FakeClient] = []
+    private var sessions: [RemoteSession] = []
+    private var screen: Screen!
+
+    override func tearDown() async throws {
+        screen?.close()
+        sessions.forEach { $0.disconnect() }
+        browser.stop()
+        storage.delete()
+    }
+
+    private func save(_ name: String, password: String? = "secret") throws -> SavedMac {
+        let mac = SavedMac(
+            id: UUID(), name: name, address: .host(name, port: 5900), username: "ada", usesHighPerformance: false
+        )
+        try storage.makeStore().save(mac, password: password ?? "")
+        storage.vault.passwords[mac.id] = password
+        return mac
+    }
+
+    private func show(_ phase: ScenePhase = .active) -> MacStore {
+        let store = storage.makeStore()
+        let view = MacsView(store: store, makeSession: { [storage] mac, password, _ in
+            let session = RemoteSession(
+                mac: mac, password: password, pictures: storage.pictures, defaults: storage.defaults
+            ) {
+                let client = FakeClient($0)
+                self.clients.append(client)
+                return client
+            }
+            self.sessions.append(session)
+            return session
+        }, browser: browser)
+        screen = Screen(view.environment(\.scenePhase, phase))
+        return store
+    }
+
+    func testNoMacsAndANewMac() {
+        _ = show()
+        XCTAssertTrue(browser.isBrowsing)
+        screen.waitFor("No Macs")
+        screen.press("Add Mac")
+        waitUntil { screen.views(UITextField.self).count == 5 }
+    }
+
+    func testScenePhases() {
+        browser.start()
+        _ = show(.background)
+        XCTAssertFalse(browser.isBrowsing)
+        screen.close()
+        _ = show(.inactive)
+        XCTAssertFalse(browser.isBrowsing)
+    }
+
+    func testNearbyMacs() throws {
+        _ = try save("Saved")
+        _ = show()
+        browser.show([.service(name: "Nearby", type: "_rfb._tcp", domain: "local.", interface: nil)])
+        browser.handle(.waiting(.dns(DNSServiceErrorType(kDNSServiceErr_PolicyDenied))))
+        screen.waitFor("Set up Nearby")
+        screen.waitFor("Open Local Network Settings")
+        screen.press("Set up Nearby")
+        screen.press("Set up Nearby")
+        screen.waitFor("Log in as you do on the Mac.")
+    }
+
+    func testConnectAndRepair() throws {
+        _ = try save("Studio")
+        _ = show()
+        screen.press("Connect to Studio")
+        waitUntil { clients.count == 1 }
+        clients[0].request.onEvent(.ended(RFBError.timedOut))
+        screen.press("Edit Mac")
+        screen.waitFor("Log in as you do on the Mac.")
+        screen.press("Connect")
+        waitUntil { clients.count == 2 }
+        screen.press("Cancel")
+        screen.waitFor("Connect to Studio")
+    }
+
+    func testAMissingPasswordOpensTheEditor() throws {
+        _ = try save("Studio", password: nil)
+        _ = show()
+        screen.press("Connect to Studio")
+        screen.waitFor("Log in as you do on the Mac.")
+        XCTAssertEqual(sessions.count, 0)
+    }
+
+    func testEditAndDelete() throws {
+        _ = try save("Studio")
+        let store = show()
+        screen.press("Edit Studio")
+        screen.press("Save")
+        screen.press("Edit Studio")
+        screen.press("Delete Mac")
+        screen.answerAlert("Delete Studio?", "Delete")
+        XCTAssertEqual(store.macs, [])
+        screen.waitFor("No Macs")
+    }
+
+    func testDeleteFromTheContextMenu() throws {
+        _ = try save("Studio")
+        let store = show()
+        screen.waitFor("Connect to Studio")
+        storage.vault.failure = RFBError.timedOut
+        screen.pressInContextMenu("Delete")
+        screen.answerAlert("Delete Studio?", "Delete")
+        screen.answerAlert("Cannot Delete", "OK")
+        XCTAssertEqual(store.macs.count, 1)
+        storage.vault.failure = nil
+        screen.pressInContextMenu("Delete")
+        screen.answerAlert("Delete Studio?", "Delete")
+        XCTAssertEqual(store.macs, [])
+    }
+
+    func testEditFromTheContextMenu() throws {
+        _ = try save("Studio")
+        _ = show()
+        screen.waitFor("Connect to Studio")
+        screen.pressInContextMenu("Edit")
+        screen.waitFor("Log in as you do on the Mac.")
+    }
+
+    func testUnreadableList() {
+        storage.defaults.set(Data([1]), forKey: "savedMacs")
+        storage.vault.failure = RFBError.timedOut
+        let store = show()
+        XCTAssertFalse(screen.shows("Add Mac"))
+        for _ in 0..<2 {
+            screen.press("Delete List")
+            screen.answerAlert("Delete the list of saved Macs?", "Delete List")
+            if store.isUnreadable { screen.answerAlert("Cannot Delete", "OK") }
+            storage.vault.failure = nil
+        }
+        XCTAssertFalse(store.isUnreadable)
+        screen.waitFor("No Macs")
+    }
+
+    func testDefaultSession() throws {
+        let mac = try save("Studio")
+        let store = storage.makeStore()
+        let session = MacsView(store: store).makeSession(mac, "secret", store)
+        XCTAssertEqual(session.mac, mac)
+    }
+}

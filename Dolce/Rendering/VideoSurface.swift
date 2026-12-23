@@ -17,6 +17,20 @@ final class VideoSurface: Desktop, @unchecked Sendable {
         let color: CVMetalTexture
     }
 
+    /// Core Video crashes if the cache goes away while its textures do.
+    private final class Drawing: @unchecked Sendable {
+        var planes: [ImagePlanes] = []
+        private let textureCache: CVMetalTextureCache
+
+        init(_ textureCache: CVMetalTextureCache) {
+            self.textureCache = textureCache
+        }
+
+        deinit {
+            planes.removeAll()
+        }
+    }
+
     init(_ size: VirtualDisplay) throws {
         guard Graphics.textureSides.contains(size.width), Graphics.textureSides.contains(size.height) else {
             throw RFBError.desktopTooLarge
@@ -50,7 +64,7 @@ final class VideoSurface: Desktop, @unchecked Sendable {
         guard let commands = Graphics.shared.queue.makeCommandBuffer(),
               let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { return false }
         encoder.setRenderPipelineState(pipeline)
-        var used: [ImagePlanes] = []
+        let drawing = Drawing(textureCache)
         for (strip, image) in strips {
             var firstRow = UInt32(strip * CVPixelBufferGetHeight(image))
             let rows = min(CVPixelBufferGetHeight(image), height - Int(firstRow))
@@ -62,12 +76,13 @@ final class VideoSurface: Desktop, @unchecked Sendable {
             encoder.setFragmentTexture(CVMetalTextureGetTexture(brightness), index: 0)
             encoder.setFragmentTexture(CVMetalTextureGetTexture(color), index: 1)
             encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-            used.append(ImagePlanes(image: image, brightness: brightness, color: color))
+            drawing.planes.append(ImagePlanes(image: image, brightness: brightness, color: color))
         }
         encoder.endEncoding()
-        commands.addCompletedHandler { [used] _ in withExtendedLifetime(used) {} }
+        let isComplete = drawing.planes.count == strips.count
+        commands.addCompletedHandler { _ in withExtendedLifetime(drawing) {} }
         commands.commit()
-        return used.count == strips.count
+        return isComplete
     }
 
     private func plane(_ index: Int, of image: CVPixelBuffer, _ format: MTLPixelFormat) -> CVMetalTexture? {

@@ -42,6 +42,8 @@ final class HighPerformanceClient: RemoteClient, @unchecked Sendable {
     private let credentials: Credentials
     private let target: VirtualDisplay
     private let refreshRate: Int
+    private let timing: Timing
+    private let uptime: @Sendable () -> Double
     private let onEvent: @Sendable (RFBEvent) -> Void
     private let offer = MediaOffer()
     private let lock = NSLock()
@@ -59,20 +61,24 @@ final class HighPerformanceClient: RemoteClient, @unchecked Sendable {
     private var shownSurface: VideoSurface?
 
     init(
-        endpoint: NWEndpoint, credentials: Credentials, display: VirtualDisplay, refreshRate: Int,
-        onEvent: @escaping @Sendable (RFBEvent) -> Void
+        endpoint: NWEndpoint, credentials: Credentials, display: VirtualDisplay, refreshRate: Int, timing: Timing = .system,
+        uptime: @escaping @Sendable () -> Double = MediaReceiver.uptime, onEvent: @escaping @Sendable (RFBEvent) -> Void
     ) {
         stream = ByteStream(endpoint: endpoint)
         self.credentials = credentials
         target = display
         self.refreshRate = refreshRate
+        self.timing = timing
+        self.uptime = uptime
         self.onEvent = onEvent
     }
 
     func start() {
         let thread = Thread { [self] in
             do {
-                try run()
+                let records = try connect()
+                let appleMessages = AppleMessageReader(reader: records, send: records.send, onEvent: onEvent)
+                while true { try handleMessage(records, appleMessages) }
             } catch {
                 end(error)
             }
@@ -105,7 +111,7 @@ final class HighPerformanceClient: RemoteClient, @unchecked Sendable {
         if isFirst { onEvent(.ended(error)) }
     }
 
-    private func run() throws {
+    private func connect() throws -> RecordStream {
         try stream.open(timeout: Self.connectTimeout)
         let handshake = Handshake(stream: stream, credentials: credentials, dialect: .apple)
         guard let loginKey = try handshake.logIn() else { throw RFBError.highPerformanceUnsupported }
@@ -123,22 +129,25 @@ final class HighPerformanceClient: RemoteClient, @unchecked Sendable {
         createDisplay()
         send(ClientMessage.encodings(Encoding.allCases))
         rearm()
+        return records
+    }
 
-        let appleMessages = AppleMessageReader(reader: records, send: records.send, onEvent: onEvent)
-        while true {
-            let message = try records.readUInt8()
-            switch message {
-            case 0: try handleUpdate(records)
-            case 2: break
-            case 3:
-                try records.skip(3)
-                try records.skip(Int(try records.readUInt32()))
-            case AppleMessage.miscellaneousStatus: try appleMessages.readStatus()
-            case AppleMessage.pasteboard: try appleMessages.readPasteboard()
-            case AppleMessage.drag: try appleMessages.skipDrag()
-            default: throw RFBError.corruptData("message \(message)")
-            }
+    private func handleMessage(_ records: RecordStream, _ appleMessages: AppleMessageReader) throws {
+        let message = try records.readUInt8()
+        switch message {
+        case 0: try handleUpdate(records)
+        case 2: break
+        case 3: try skipClipboard(records)
+        case AppleMessage.miscellaneousStatus: try appleMessages.readStatus()
+        case AppleMessage.pasteboard: try appleMessages.readPasteboard()
+        case AppleMessage.drag: try appleMessages.skipDrag()
+        default: throw RFBError.corruptData("message \(message)")
         }
+    }
+
+    private func skipClipboard(_ records: RecordStream) throws {
+        try records.skip(3)
+        try records.skip(Int(try records.readUInt32()))
     }
 
     /// The name field starts with flags. Then it has one bit for each message type that the Mac accepts.
@@ -152,17 +161,10 @@ final class HighPerformanceClient: RemoteClient, @unchecked Sendable {
     }
 
     private func awaitKeys(_ loginKey: [UInt8]) throws -> RecordKeys {
-        while true {
-            let message = try stream.readUInt8()
+        var message = try stream.readUInt8()
+        while try message != 0 || !startsKeyUpdate() {
             switch message {
-            case 0:
-                _ = try stream.readUInt8()
-                guard try stream.readUInt16() > 0 else { continue }
-                try stream.skip(8)
-                let encoding = try stream.readInt32()
-                guard encoding == Encoding.key.rawValue else { throw RFBError.corruptData("encoding \(encoding)") }
-                return RecordKeys(unwrapping: try stream.readBytes(RecordKeys.encodedLength), with: loginKey)
-            case 2:
+            case 0, 2:
                 break
             case AppleMessage.miscellaneousStatus:
                 _ = try stream.readUInt8()
@@ -170,7 +172,18 @@ final class HighPerformanceClient: RemoteClient, @unchecked Sendable {
             default:
                 throw RFBError.corruptData("message \(message)")
             }
+            message = try stream.readUInt8()
         }
+        try stream.skip(8)
+        let encoding = try stream.readInt32()
+        guard encoding == Encoding.key.rawValue else { throw RFBError.corruptData("encoding \(encoding)") }
+        return RecordKeys(unwrapping: try stream.readBytes(RecordKeys.encodedLength), with: loginKey)
+    }
+
+    /// The Mac can send updates without rectangles before the keys.
+    private func startsKeyUpdate() throws -> Bool {
+        _ = try stream.readUInt8()
+        return try stream.readUInt16() > 0
     }
 
     // MARK: Updates
@@ -226,7 +239,7 @@ final class HighPerformanceClient: RemoteClient, @unchecked Sendable {
             let pixels = (0..<count).map { index in
                 let alpha = UInt32(planes[count * 4 + index])
                 return (0..<3).reduce(alpha << 24) { pixel, channel in
-                    pixel | (UInt32(planes[index * 4 + channel]) * alpha + 127) / 255 << (channel * 8)
+                    pixel | ((UInt32(planes[index * 4 + channel]) * alpha + 127) / 255) << (channel * 8)
                 }
             }
             pointerImages[identifier] = CursorShape(
@@ -285,7 +298,7 @@ final class HighPerformanceClient: RemoteClient, @unchecked Sendable {
     /// After a fast second connection, the Mac sends its ports two times. A second offer stops the new capture.
     private var isRepeat: Bool {
         guard let lastOffer, lastOffer.display == layout?.size else { return false }
-        return isOfferOpen || ContinuousClock.now - lastOffer.time < Self.repeatedPortsWindow
+        return isOfferOpen || timing.now() - lastOffer.time < Self.repeatedPortsWindow
     }
 
     /// The Mac accepts one offer each time it sends its ports.
@@ -293,7 +306,7 @@ final class HighPerformanceClient: RemoteClient, @unchecked Sendable {
         guard let ports, let layout, !isOfferOpen, phase == .ready else { return }
         self.ports = nil
         isOfferOpen = true
-        lastOffer = (layout.size, .now)
+        lastOffer = (layout.size, timing.now())
         let receiver = try mediaReceiver(ports)
         receiver.show(on: try VideoSurface(layout.size))
         send(try offer.message(for: layout.size))
@@ -303,7 +316,7 @@ final class HighPerformanceClient: RemoteClient, @unchecked Sendable {
         if let receiver { return receiver }
         guard let host = stream.remoteHost else { throw RFBError.disconnected }
         let created = try MediaReceiver(
-            host: host, soundPort: ports.sound, videoPort: ports.video, offer: offer,
+            host: host, soundPort: ports.sound, videoPort: ports.video, offer: offer, now: uptime,
             onPicture: { [weak self] in self?.pictureShown(on: $0) },
             onFailure: { [weak self] in self?.end($0) }
         )

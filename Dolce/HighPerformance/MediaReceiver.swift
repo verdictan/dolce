@@ -21,7 +21,8 @@ final class MediaReceiver: @unchecked Sendable {
     private let soundDecryptor: MediaDecryptor
     private let videoControl: ControlChannel
     private let soundControl: ControlChannel
-    private let player = SoundPlayer()
+    private let player: SoundPlayer?
+    private let now: @Sendable () -> Double
     private let onPicture: @Sendable (VideoSurface) -> Void
     private let onFailure: @Sendable (any Error) -> Void
 
@@ -39,6 +40,7 @@ final class MediaReceiver: @unchecked Sendable {
 
     init(
         host: NWEndpoint.Host, soundPort: UInt16, videoPort: UInt16, offer: MediaOffer,
+        player: SoundPlayer? = SoundPlayer(), now: @escaping @Sendable () -> Double,
         onPicture: @escaping @Sendable (VideoSurface) -> Void, onFailure: @escaping @Sendable (any Error) -> Void
     ) throws {
         videoSocket = try MediaSocket(host: host, port: videoPort, receiveBuffer: Self.receiveBuffer)
@@ -49,6 +51,8 @@ final class MediaReceiver: @unchecked Sendable {
         soundDecryptor = MediaDecryptor(masterKey: sound.fromMac)
         videoControl = ControlChannel(video)
         soundControl = ControlChannel(sound)
+        self.player = player
+        self.now = now
         self.onPicture = onPicture
         self.onFailure = onFailure
     }
@@ -71,20 +75,15 @@ final class MediaReceiver: @unchecked Sendable {
 
     func show(on surface: VideoSurface) { lock.withLock { requestedSurface = surface } }
 
-    private static func now() -> Double { Double(clock_gettime_nsec_np(CLOCK_UPTIME_RAW)) / 1e9 }
+    static let uptime: @Sendable () -> Double = { Double(clock_gettime_nsec_np(CLOCK_UPTIME_RAW)) / 1e9 }
 
     private func run() throws {
         let packet = UnsafeMutableRawBufferPointer.allocate(byteCount: Self.maximumPacket, alignment: 16)
         defer { packet.deallocate() }
         var (nextRateReport, nextAliveReport) = (0.0, 0.0)
-        lastVideoSignal = Self.now()
+        lastVideoSignal = now()
 
-        while true {
-            let (stopped, newSurface, decodeFailed) = lock.withLock {
-                defer { (requestedSurface, hasDecodeFailure) = (nil, false) }
-                return (isStopped, requestedSurface, hasDecodeFailure)
-            }
-            if stopped { return }
+        while let (newSurface, decodeFailed) = takeRequests() {
             if let newSurface { restart(on: newSurface) }
             if decodeFailed { stream.waitForKeyFrame() }
 
@@ -92,13 +91,13 @@ final class MediaReceiver: @unchecked Sendable {
             poll(&descriptors, 2, Self.pollMilliseconds)
             while let size = videoSocket.receive(into: packet) {
                 try handleVideo(UnsafeMutableRawBufferPointer(rebasing: packet[..<size]))
-                if Self.now() >= nextRateReport { break }
+                if now() >= nextRateReport { break }
             }
             while let size = soundSocket.receive(into: packet) {
                 handleSound(UnsafeMutableRawBufferPointer(rebasing: packet[..<size]))
             }
 
-            let time = Self.now()
+            let time = now()
             if time >= nextRateReport {
                 nextRateReport = time + Self.rateReportInterval
                 if let report = monitor.report(from: video.source, at: time) { sendVideoControl(report) }
@@ -113,20 +112,28 @@ final class MediaReceiver: @unchecked Sendable {
         }
     }
 
+    /// The result is nil after a stop.
+    private func takeRequests() -> (surface: VideoSurface?, hasDecodeFailure: Bool)? {
+        lock.withLock {
+            defer { (requestedSurface, hasDecodeFailure) = (nil, false) }
+            return isStopped ? nil : (requestedSurface, hasDecodeFailure)
+        }
+    }
+
     private func restart(on surface: VideoSurface) {
         composer = FrameComposer(surface: surface, onFrame: onPicture)
         decoder = VideoDecoder()
         stream = StripStream()
-        lastVideoSignal = Self.now()
+        lastVideoSignal = now()
     }
 
     private func handleVideo(_ bytes: UnsafeMutableRawBufferPointer) throws {
         if ControlChannel.isControl(UnsafeRawBufferPointer(bytes)) {
-            if videoControl.isAuthentic(UnsafeRawBufferPointer(bytes)) { lastVideoSignal = Self.now() }
+            if videoControl.isAuthentic(UnsafeRawBufferPointer(bytes)) { lastVideoSignal = now() }
             return
         }
         guard let packet = videoDecryptor.decrypt(bytes), packet.payloadType == Self.videoPayload else { return }
-        let time = Self.now()
+        let time = now()
         lastVideoSignal = time
         let result = stream.add(packet)
         if let source = stream.source { monitor.received(packet, of: source, at: time) }

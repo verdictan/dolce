@@ -46,9 +46,9 @@ enum AppleMessage {
         return data
     }
 
-    static func clipboard(_ text: String) throws -> Data {
+    static func clipboard(_ text: String) -> Data {
         let archive = PasteboardArchive.encode(text)
-        let compressed = try Deflater.deflate(archive)
+        let compressed = Deflater.deflate(archive)
         var data = Data([pasteboard, 0, 0, 0, 0, 0, 0, 0])
         data.append(bigEndian: UInt32(archive.count))
         data.append(bigEndian: UInt32(compressed.count))

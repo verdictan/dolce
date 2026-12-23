@@ -2,6 +2,7 @@ import SwiftUI
 
 struct StandardModeNotice: View {
     private static let duration: Duration = .seconds(8)
+    let timing: Timing
     @State private var isVisible = true
 
     var body: some View {
@@ -24,7 +25,7 @@ struct StandardModeNotice: View {
             AccessibilityNotification.Announcement(
                 String(localized: "High Performance is not available. Only the login is encrypted.")
             ).post()
-            try? await Task.sleep(for: Self.duration)
+            await timing.sleep(Self.duration)
             isVisible = false
         }
     }

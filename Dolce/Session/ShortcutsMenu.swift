@@ -2,17 +2,11 @@ import SwiftUI
 
 struct ShortcutsMenu: View {
     let session: RemoteSession
-    @State private var failure: String?
+    @State var failure: String?
 
     var body: some View {
         Menu {
-            shortcut("Spotlight", "magnifyingglass", Keysym.space, [.command])
-            shortcut("Mission Control", "rectangle.3.group", Keysym.up, [.control])
-            shortcut("Previous App", "square.on.square", Keysym.tab, [.command])
-            Divider()
-            Button("Copy Clipboard to Mac", systemImage: "document.on.clipboard", action: copyClipboard)
-            Divider()
-            shortcut("Lock Mac", "lock", 0x71, [.control, .command])
+            ShortcutsMenuItems(session: session, failure: $failure)
         } label: {
             Label("Shortcuts", systemImage: "macwindow.on.rectangle")
         }
@@ -24,17 +18,28 @@ struct ShortcutsMenu: View {
             Text($0)
         }
     }
+}
+
+struct ShortcutsMenuItems: View {
+    let session: RemoteSession
+    @Binding var failure: String?
+
+    var body: some View {
+        shortcut("Spotlight", "magnifyingglass", Keysym.space, [.command])
+        shortcut("Mission Control", "rectangle.3.group", Keysym.up, [.control])
+        shortcut("Previous App", "square.on.square", Keysym.tab, [.command])
+        Divider()
+        Button("Copy Clipboard to Mac", systemImage: "document.on.clipboard", action: copyClipboard)
+        Divider()
+        shortcut("Lock Mac", "lock", 0x71, [.control, .command])
+    }
 
     private func copyClipboard() {
-        guard let text = UIPasteboard.general.string else {
+        guard let text = session.pasteboard.string else {
             failure = String(localized: "Dolce did not get text from the clipboard of this device.")
             return
         }
-        do {
-            try session.sendClipboard(text)
-        } catch {
-            failure = error.localizedDescription
-        }
+        session.sendClipboard(text)
     }
 
     private func shortcut(

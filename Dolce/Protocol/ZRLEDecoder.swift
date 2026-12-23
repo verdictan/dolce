@@ -105,11 +105,12 @@ struct ZRLEDecoder {
 
     private mutating func readRunLength() throws -> Int {
         var length = 1
-        while true {
-            let byte = try readByte()
+        var byte: UInt8
+        repeat {
+            byte = try readByte()
             length += Int(byte)
-            if byte != 255 { return length }
-        }
+        } while byte == 255
+        return length
     }
 
     @inline(__always)

@@ -399,11 +399,11 @@ final class RemoteDisplayView: UIView, UIKeyInput {
 
     private func startKeyRepeat(_ code: UIKeyboardHIDUsage, _ keysym: UInt32) {
         stopKeyRepeat()
-        let task = Task { [weak self] in
-            try? await Task.sleep(for: Self.keyRepeatDelay)
+        let task = Task { [weak self, timing = session.timing] in
+            await timing.sleep(Self.keyRepeatDelay)
             while !Task.isCancelled {
                 self?.session.setKey(keysym, isDown: true)
-                try? await Task.sleep(for: Self.keyRepeatInterval)
+                await timing.sleep(Self.keyRepeatInterval)
             }
         }
         keyRepeat = (code, task)

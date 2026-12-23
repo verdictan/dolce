@@ -20,7 +20,7 @@ final class RemoteSession: Identifiable {
     var isKeyboardVisible = false { didSet { display?.keyboardVisibilityChanged() } }
     var showsControls = false
     var usesFullTrackpad: Bool {
-        didSet { UserDefaults.standard.set(usesFullTrackpad, forKey: "usesFullTrackpad") }
+        didSet { defaults.set(usesFullTrackpad, forKey: "usesFullTrackpad") }
     }
     private(set) var usesHighPerformance: Bool
     /// The black area below the picture, until the person uses it for the first time.
@@ -32,6 +32,10 @@ final class RemoteSession: Identifiable {
     @ObservationIgnored private(set) var cursorShape: CursorShape?
     @ObservationIgnored private(set) var pointer = CGPoint.zero
     @ObservationIgnored private(set) var buttons: PointerButtons = []
+    @ObservationIgnored let pasteboard: UIPasteboard
+    @ObservationIgnored let timing: Timing
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let makeClient: (ClientRequest) -> any RemoteClient
     @ObservationIgnored private let password: String
     @ObservationIgnored private let pictures: MacPictures
     @ObservationIgnored private var knowsTrackpad: Bool
@@ -41,17 +45,26 @@ final class RemoteSession: Identifiable {
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var heldKeys: Set<UInt32> = []
     @ObservationIgnored private var scrollRemainder = CGPoint.zero
-    @ObservationIgnored private var lastLocalMove = ContinuousClock.now
+    @ObservationIgnored private var lastLocalMove: ContinuousClock.Instant
     @ObservationIgnored private var isSuspended = false
     @ObservationIgnored private var busyRetries = 0
 
-    init(mac: SavedMac, password: String, pictures: MacPictures) {
+    init(
+        mac: SavedMac, password: String, pictures: MacPictures, defaults: UserDefaults = .standard,
+        pasteboard: UIPasteboard = .general, timing: Timing = .system,
+        makeClient: @escaping (ClientRequest) -> any RemoteClient = { $0.makeClient() }
+    ) {
+        self.defaults = defaults
+        self.pasteboard = pasteboard
+        self.timing = timing
+        self.makeClient = makeClient
+        lastLocalMove = timing.now()
         self.mac = mac
         self.password = password
         self.pictures = pictures
         usesHighPerformance = mac.usesHighPerformance
-        usesFullTrackpad = UserDefaults.standard.bool(forKey: "usesFullTrackpad")
-        knowsTrackpad = UserDefaults.standard.bool(forKey: "knowsTrackpad")
+        usesFullTrackpad = defaults.bool(forKey: "usesFullTrackpad")
+        knowsTrackpad = defaults.bool(forKey: "knowsTrackpad")
     }
 
     func start() {
@@ -70,15 +83,10 @@ final class RemoteSession: Identifiable {
         let onEvent: @Sendable (RFBEvent) -> Void = { continuation.yield($0) }
         let picturePixels = SessionLayout.landscapePicture(in: window.bounds.size, insets: window.safeAreaInsets)
             .applying(CGAffineTransform(scaleX: screen.nativeScale, y: screen.nativeScale))
-        let client: any RemoteClient = if usesHighPerformance {
-            HighPerformanceClient(
-                endpoint: mac.address.endpoint, credentials: credentials,
-                display: VirtualDisplay(fitting: picturePixels),
-                refreshRate: max(60, screen.maximumFramesPerSecond), onEvent: onEvent
-            )
-        } else {
-            RFBClient(endpoint: mac.address.endpoint, credentials: credentials, onEvent: onEvent)
-        }
+        let client = makeClient(ClientRequest(
+            endpoint: mac.address.endpoint, credentials: credentials, usesHighPerformance: usesHighPerformance,
+            picturePixels: picturePixels, refreshRate: max(60, screen.maximumFramesPerSecond), onEvent: onEvent
+        ))
         self.client = client
         events = Task { [weak self] in
             for await event in stream { self?.handle(event, generation: current) }
@@ -123,14 +131,14 @@ final class RemoteSession: Identifiable {
     func trackpadUsed() {
         guard !knowsTrackpad else { return }
         knowsTrackpad = true
-        UserDefaults.standard.set(true, forKey: "knowsTrackpad")
+        defaults.set(true, forKey: "knowsTrackpad")
         trackpadHintArea = nil
     }
 
     private func retryWhenFree() {
         let current = generation
-        Task { [weak self] in
-            try? await Task.sleep(for: .seconds(1))
+        Task { [weak self, timing] in
+            await timing.sleep(.seconds(1))
             guard let self, current == generation else { return }
             connect()
         }
@@ -154,11 +162,11 @@ final class RemoteSession: Identifiable {
             cursorShape = shape
             display?.cursorChanged()
         case .cursorPosition(let x, let y):
-            guard ContinuousClock.now - lastLocalMove > Self.localPointerPriority else { return }
+            guard timing.now() - lastLocalMove > Self.localPointerPriority else { return }
             pointer = CGPoint(x: x, y: y)
             display?.pointerMoved()
         case .clipboard(let text):
-            UIPasteboard.general.string = text
+            pasteboard.string = text
         case .ended(RFBError.highPerformanceInUse) where busyRetries < Self.maximumBusyRetries:
             // The Mac needs a few seconds to close a previous session.
             busyRetries += 1
@@ -184,7 +192,7 @@ final class RemoteSession: Identifiable {
             x: min(max(point.x, 0), CGFloat(desktop.width - 1)),
             y: min(max(point.y, 0), CGFloat(desktop.height - 1))
         )
-        lastLocalMove = .now
+        lastLocalMove = timing.now()
         guard target != pointer else { return }
         pointer = target
         sendPointer(buttons)
@@ -260,7 +268,7 @@ final class RemoteSession: Identifiable {
         stickyModifiers = []
     }
 
-    func sendClipboard(_ text: String) throws {
-        client?.send(try AppleMessage.clipboard(text))
+    func sendClipboard(_ text: String) {
+        client?.send(AppleMessage.clipboard(text))
     }
 }

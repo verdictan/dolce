@@ -5,42 +5,198 @@
 	};
 	objectVersion = 77;
 	objects = {
+
+/* Begin PBXContainerItemProxy section */
+		D01CE0000000000000000020 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D01CE000000000000000000C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D01CE000000000000000000B;
+			remoteInfo = Dolce;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
 		D01CE0000000000000000001 /* Dolce.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Dolce.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		D01CE0000000000000000002 /* Dolce.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Dolce.xcconfig; sourceTree = "<group>"; };
 		D01CE0000000000000000003 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		D01CE0000000000000000004 /* Dolce */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Dolce; sourceTree = "<group>"; };
-		D01CE0000000000000000005 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-		D01CE0000000000000000006 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-		D01CE0000000000000000007 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-		D01CE0000000000000000008 = {isa = PBXGroup; children = (D01CE0000000000000000004 /* Dolce */, D01CE0000000000000000009 /* Config */, D01CE000000000000000000A /* Products */); sourceTree = "<group>"; };
-		D01CE0000000000000000009 /* Config */ = {isa = PBXGroup; children = (D01CE0000000000000000002 /* Dolce.xcconfig */, D01CE0000000000000000003 /* Info.plist */); path = Config; sourceTree = "<group>"; };
-		D01CE000000000000000000A /* Products */ = {isa = PBXGroup; children = (D01CE0000000000000000001 /* Dolce.app */); name = Products; sourceTree = "<group>"; };
+		D01CE0000000000000000013 /* DolceTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DolceTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		D01CE0000000000000000004 /* Dolce */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Dolce;
+			sourceTree = "<group>";
+		};
+		D01CE0000000000000000014 /* DolceTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = DolceTests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		D01CE0000000000000000005 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D01CE0000000000000000015 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		D01CE0000000000000000008 = {
+			isa = PBXGroup;
+			children = (
+				D01CE0000000000000000004 /* Dolce */,
+				D01CE0000000000000000014 /* DolceTests */,
+				D01CE0000000000000000009 /* Config */,
+				D01CE000000000000000000A /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		D01CE0000000000000000009 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				D01CE0000000000000000002 /* Dolce.xcconfig */,
+				D01CE0000000000000000003 /* Info.plist */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		D01CE000000000000000000A /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				D01CE0000000000000000001 /* Dolce.app */,
+				D01CE0000000000000000013 /* DolceTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
 		D01CE000000000000000000B /* Dolce */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = D01CE000000000000000000D /* Build configuration list for PBXNativeTarget "Dolce" */;
-			buildPhases = (D01CE0000000000000000006 /* Sources */, D01CE0000000000000000005 /* Frameworks */, D01CE0000000000000000007 /* Resources */);
-			buildRules = ();
-			dependencies = ();
-			fileSystemSynchronizedGroups = (D01CE0000000000000000004 /* Dolce */);
+			buildPhases = (
+				D01CE0000000000000000006 /* Sources */,
+				D01CE0000000000000000005 /* Frameworks */,
+				D01CE0000000000000000007 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				D01CE0000000000000000004 /* Dolce */,
+			);
 			name = Dolce;
 			productName = Dolce;
 			productReference = D01CE0000000000000000001 /* Dolce.app */;
 			productType = "com.apple.product-type.application";
 		};
+		D01CE0000000000000000018 /* DolceTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D01CE0000000000000000019 /* Build configuration list for PBXNativeTarget "DolceTests" */;
+			buildPhases = (
+				D01CE0000000000000000017 /* Sources */,
+				D01CE0000000000000000015 /* Frameworks */,
+				D01CE0000000000000000016 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				D01CE0000000000000000021 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				D01CE0000000000000000014 /* DolceTests */,
+			);
+			name = DolceTests;
+			productName = DolceTests;
+			productReference = D01CE0000000000000000013 /* DolceTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
 		D01CE000000000000000000C /* Project object */ = {
 			isa = PBXProject;
-			attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 2730; };
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 2730;
+			};
 			buildConfigurationList = D01CE000000000000000000E /* Build configuration list for PBXProject "Dolce" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
-			knownRegions = (en, Base);
+			knownRegions = (
+				en,
+				Base,
+			);
 			mainGroup = D01CE0000000000000000008;
 			preferredProjectObjectVersion = 77;
 			productRefGroup = D01CE000000000000000000A /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
-			targets = (D01CE000000000000000000B /* Dolce */);
+			targets = (
+				D01CE000000000000000000B /* Dolce */,
+				D01CE0000000000000000018 /* DolceTests */,
+			);
 		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		D01CE0000000000000000007 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D01CE0000000000000000016 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		D01CE0000000000000000006 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D01CE0000000000000000017 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		D01CE0000000000000000021 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = D01CE000000000000000000B /* Dolce */;
+			targetProxy = D01CE0000000000000000020 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
 		D01CE000000000000000000F /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -86,7 +242,10 @@
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
 				MARKETING_VERSION = 1.0;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -108,7 +267,10 @@
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
 				MARKETING_VERSION = 1.0;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -116,8 +278,65 @@
 			};
 			name = Release;
 		};
-		D01CE000000000000000000D /* Build configuration list for PBXNativeTarget "Dolce" */ = {isa = XCConfigurationList; buildConfigurations = (D01CE0000000000000000011 /* Debug */, D01CE0000000000000000012 /* Release */); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
-		D01CE000000000000000000E /* Build configuration list for PBXProject "Dolce" */ = {isa = XCConfigurationList; buildConfigurations = (D01CE000000000000000000F /* Debug */, D01CE0000000000000000010 /* Release */); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		D01CE000000000000000001A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = D01CE0000000000000000002 /* Dolce.xcconfig */;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.verdictan.dolce.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Dolce.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Dolce";
+			};
+			name = Debug;
+		};
+		D01CE000000000000000001B /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = D01CE0000000000000000002 /* Dolce.xcconfig */;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.verdictan.dolce.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Dolce.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Dolce";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		D01CE000000000000000000D /* Build configuration list for PBXNativeTarget "Dolce" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D01CE0000000000000000011 /* Debug */,
+				D01CE0000000000000000012 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D01CE000000000000000000E /* Build configuration list for PBXProject "Dolce" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D01CE000000000000000000F /* Debug */,
+				D01CE0000000000000000010 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D01CE0000000000000000019 /* Build configuration list for PBXNativeTarget "DolceTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D01CE000000000000000001A /* Debug */,
+				D01CE000000000000000001B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
 	};
 	rootObject = D01CE000000000000000000C /* Project object */;
 }

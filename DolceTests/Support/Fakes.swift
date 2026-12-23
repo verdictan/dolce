@@ -1,0 +1,144 @@
+import Network
+import UIKit
+import XCTest
+@testable import Dolce
+
+final class FakeClient: RemoteClient, @unchecked Sendable {
+    let request: ClientRequest
+    private(set) var starts = 0
+    private(set) var stops = 0
+    private(set) var messages: [Data] = []
+
+    init(_ request: ClientRequest) { self.request = request }
+
+    func start() { starts += 1 }
+    func stop() { stops += 1 }
+    func send(_ message: Data) { messages.append(message) }
+    func sendPointer(x: Int, y: Int, buttons: PointerButtons) { send(ClientMessage.pointer(x: x, y: y, buttons: buttons)) }
+
+    func take() -> [Data] {
+        defer { messages = [] }
+        return messages
+    }
+}
+
+final class FakeServiceBrowser: ServiceBrowser {
+    var stateUpdateHandler: (@Sendable (NWBrowser.State) -> Void)?
+    var browseResultsChangedHandler: (@Sendable (Set<NWBrowser.Result>, Set<NWBrowser.Result.Change>) -> Void)?
+    private(set) var (starts, cancels) = (0, 0)
+
+    func start(queue: DispatchQueue) { starts += 1 }
+    func cancel() { cancels += 1 }
+}
+
+/// A session with a manual clock, its own storage and clients that send nothing.
+@MainActor
+final class SessionFixture {
+    let timing = ManualTiming()
+    let storage = Storage()
+    let pasteboard = UIPasteboard.withUniqueName()
+    let session: RemoteSession
+    private let clientBox: Box
+
+    private final class Box { var clients: [FakeClient] = [] }
+
+    var allClients: [FakeClient] { clientBox.clients }
+    var client: FakeClient { clientBox.clients.last! }
+
+    init(usesHighPerformance: Bool = false) {
+        let box = Box()
+        clientBox = box
+        let mac = SavedMac(
+            id: UUID(), name: "Studio", address: .host("127.0.0.1", port: 5900), username: "ada",
+            usesHighPerformance: usesHighPerformance
+        )
+        session = RemoteSession(
+            mac: mac, password: "secret", pictures: storage.pictures, defaults: storage.defaults, pasteboard: pasteboard,
+            timing: timing.timing
+        ) { request in
+            let client = FakeClient(request)
+            box.clients.append(client)
+            return client
+        }
+    }
+
+    func close() {
+        session.disconnect()
+        timing.wake()
+        UIPasteboard.remove(withName: pasteboard.name)
+        storage.delete()
+    }
+
+    func post(_ events: RFBEvent...) {
+        events.forEach(client.request.onEvent)
+        client.request.onEvent(.clipboard(marker))
+        waitUntil { pasteboard.string == marker }
+        pasteboard.items = []
+    }
+
+    private let marker = "all events are handled"
+
+    func connect(width: Int = 100, height: Int = 60) throws {
+        post(.connected(name: "Studio", try FrameStore(width: width, height: height)))
+        _ = client.take()
+    }
+}
+
+/// Settings, passwords and pictures that belong to one test.
+@MainActor
+final class Storage {
+    final class Vault {
+        var passwords: [UUID: String] = [:]
+        var failure: (any Error)?
+        func check() throws { if let failure { throw failure } }
+    }
+
+    private let name = "dolce.tests.\(UUID().uuidString)"
+    let defaults: UserDefaults
+    let directory: URL
+    let pictures: MacPictures
+    let vault = Vault()
+
+    init() {
+        defaults = UserDefaults(suiteName: name)!
+        directory = URL.temporaryDirectory.appending(path: name, directoryHint: .isDirectory)
+        pictures = MacPictures(directory: directory)
+    }
+
+    func delete() {
+        defaults.removePersistentDomain(forName: name)
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    func makeStore() -> MacStore {
+        MacStore(
+            defaults: defaults,
+            vault: PasswordVault(
+                save: { [vault] password, id in
+                    try vault.check()
+                    vault.passwords[id] = password
+                },
+                password: { [vault] in vault.passwords[$0] },
+                delete: { [vault] id in
+                    try vault.check()
+                    vault.passwords[id] = nil
+                },
+                deleteAll: { [vault] in
+                    try vault.check()
+                    vault.passwords = [:]
+                }
+            ),
+            pictures: pictures
+        )
+    }
+}
+
+func makeImage(width: Int = 8, height: Int = 4) -> CGImage {
+    let context = CGContext(
+        data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+        space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+    )!
+    context.setFillColor(CGColor(red: 1, green: 0, blue: 0, alpha: 1))
+    context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+    return context.makeImage()!
+}

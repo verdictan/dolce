@@ -2,7 +2,10 @@ import SwiftUI
 
 struct MacsView: View {
     let store: MacStore
-    @State private var browser = MacBrowser()
+    var makeSession: (SavedMac, String, MacStore) -> RemoteSession = { mac, password, store in
+        RemoteSession(mac: mac, password: password, pictures: store.pictures, defaults: store.defaults)
+    }
+    @State var browser = MacBrowser()
     @State private var current: MacPage.ID?
     @State private var editor: MacEditor.Draft?
     @State private var session: RemoteSession?
@@ -21,7 +24,7 @@ struct MacsView: View {
             if store.isUnreadable {
                 UnreadableMacsView(delete: deleteUnreadableList)
             } else if pages.isEmpty {
-                NoMacsView(isBlocked: browser.isBlocked) { editor = MacEditor.Draft() }
+                NoMacsView(isBlocked: browser.isBlocked, add: addMac)
             } else {
                 VStack {
                     MacPager(
@@ -34,7 +37,7 @@ struct MacsView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .safeAreaInset(edge: .top, alignment: .trailing, spacing: 0) {
             if !store.isUnreadable {
-                Button("Add Mac", systemImage: "plus") { editor = MacEditor.Draft() }
+                Button("Add Mac", systemImage: "plus", action: addMac)
                     .labelStyle(.iconOnly)
                     .font(.title2)
                     .frame(minWidth: 44, minHeight: 44)
@@ -73,6 +76,8 @@ struct MacsView: View {
         }
     }
 
+    private func addMac() { editor = MacEditor.Draft() }
+
     private func open(_ page: MacPage) {
         switch page {
         case .saved(let mac): open(mac)
@@ -81,15 +86,15 @@ struct MacsView: View {
     }
 
     private func open(_ mac: SavedMac) {
-        guard let password = PasswordVault.password(for: mac.id) else { return edit(mac, connectsAfterSaving: true) }
-        session = RemoteSession(mac: mac, password: password, pictures: store.pictures)
+        guard let password = store.vault.password(mac.id) else { return edit(mac, connectsAfterSaving: true) }
+        session = makeSession(mac, password, store)
     }
 
     private func edit(_ mac: SavedMac) { edit(mac, connectsAfterSaving: false) }
 
     private func edit(_ mac: SavedMac, connectsAfterSaving: Bool) {
         editor = MacEditor.Draft(
-            mac: mac, password: PasswordVault.password(for: mac.id) ?? "", connectsAfterSaving: connectsAfterSaving
+            mac: mac, password: store.vault.password(mac.id) ?? "", connectsAfterSaving: connectsAfterSaving
         )
     }
 

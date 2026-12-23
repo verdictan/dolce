@@ -13,9 +13,7 @@ struct MacPager: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var shown: MacPage.ID? {
-        pages.contains { $0.id == current } ? current : pages.first?.id
-    }
+    private var shownIndex: Int { pages.firstIndex { $0.id == current } ?? 0 }
 
     var body: some View {
         VStack {
@@ -36,7 +34,7 @@ struct MacPager: View {
                 .contentMargins(.horizontal, (proxy.size.width - width) / 2, for: .scrollContent)
             }
             if pages.count > 1 {
-                PageDots(count: pages.count, current: pages.firstIndex { $0.id == shown } ?? 0)
+                PageDots(count: pages.count, current: shownIndex)
                     .padding(.bottom, 24)
             }
         }
@@ -45,7 +43,7 @@ struct MacPager: View {
 
     /// A tap on a Mac at the edge of the screen shows that Mac first.
     private func select(_ page: MacPage) {
-        guard page.id != shown else { return open(page) }
+        guard page.id != pages[shownIndex].id else { return open(page) }
         withAnimation(reduceMotion ? nil : .snappy) { current = page.id }
     }
 }

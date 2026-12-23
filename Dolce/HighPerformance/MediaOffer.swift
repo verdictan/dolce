@@ -36,7 +36,7 @@ struct MediaOffer: Sendable {
         try PropertyListSerialization.data(fromPropertyList: [
             "avcMediaStreamOptionRemoteEndpointInfo": Self.endpoint.data,
             "avcMediaStreamNegotiatorMode": mode.rawValue,
-            "avcMediaStreamNegotiatorMediaBlob": try Deflater.deflate(description.data),
+            "avcMediaStreamNegotiatorMediaBlob": Deflater.deflate(description.data),
             "avcMediaStreamOptionCallID": session.uuidString,
         ] as [String: Any], format: .binary, options: 0)
     }

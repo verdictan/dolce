@@ -3,6 +3,8 @@ import Foundation
 
 /// Shows the strips of one frame together. A frame has only the changed strips, and the Mac does not send their quantity.
 final class FrameComposer: @unchecked Sendable {
+    typealias Schedule = @Sendable (DispatchQueue, DispatchTimeInterval, @escaping @Sendable () -> Void) -> Void
+
     private static let pauseInMotion: DispatchTimeInterval = .milliseconds(4)
     private static let pauseForSmallChange: DispatchTimeInterval = .milliseconds(1)
     private static let smallChange = 20_000
@@ -11,15 +13,21 @@ final class FrameComposer: @unchecked Sendable {
 
     let surface: VideoSurface
     private let onFrame: @Sendable (VideoSurface) -> Void
-    private let queue = DispatchQueue(label: "dolce.composer", qos: .userInteractive)
+    private let schedule: Schedule
+    let queue = DispatchQueue(label: "dolce.composer", qos: .userInteractive)
     private var pending: [Int: CVPixelBuffer] = [:]
     private var pendingTimestamp: UInt32 = 0
     private var pendingCodedSize = 0
     private var addedStrips = 0
     private var neverShown = Set(0..<StripStream.stripCount)
 
-    init(surface: VideoSurface, onFrame: @escaping @Sendable (VideoSurface) -> Void) {
+    init(
+        surface: VideoSurface,
+        schedule: @escaping Schedule = { queue, pause, work in queue.asyncAfter(deadline: .now() + pause, execute: work) },
+        onFrame: @escaping @Sendable (VideoSurface) -> Void
+    ) {
         self.surface = surface
+        self.schedule = schedule
         self.onFrame = onFrame
     }
 
@@ -34,7 +42,7 @@ final class FrameComposer: @unchecked Sendable {
             addedStrips += 1
             let newest = addedStrips
             let pause = pendingCodedSize < Self.smallChange ? Self.pauseForSmallChange : Self.pauseInMotion
-            queue.asyncAfter(deadline: .now() + pause) { [self] in
+            schedule(queue, pause) { [self] in
                 if newest == addedStrips, !pending.isEmpty { show() }
             }
         }

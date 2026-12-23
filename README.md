@@ -83,6 +83,8 @@ You need Xcode 27.
 
 If Xcode cannot sign the app, add `PRODUCT_BUNDLE_IDENTIFIER = your.bundle.id` to the same file. Use your own ID.
 
+To run the unit tests, select an iPhone simulator and press Command-U.
+
 ## Credits
 
 Dolce uses Apple extensions to VNC that Apple does not document. A macOS update can stop some functions, such as High Performance mode.

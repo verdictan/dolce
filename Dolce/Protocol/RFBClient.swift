@@ -22,7 +22,9 @@ final class RFBClient: RemoteClient, @unchecked Sendable {
     func start() {
         let thread = Thread { [self] in
             do {
-                try run()
+                var store = try connect()
+                let appleMessages = AppleMessageReader(reader: stream, send: stream.send, onEvent: onEvent)
+                while true { try handleMessage(&store, appleMessages) }
             } catch {
                 stream.close()
                 onEvent(.ended(error))
@@ -41,12 +43,12 @@ final class RFBClient: RemoteClient, @unchecked Sendable {
         stream.send(ClientMessage.pointer(x: x, y: y, buttons: buttons))
     }
 
-    private func run() throws {
+    private func connect() throws -> FrameStore {
         try stream.open(timeout: Self.connectTimeout)
         let handshake = Handshake(stream: stream, credentials: credentials, dialect: .standard)
         _ = try handshake.logIn()
         let server = try handshake.openDesktop()
-        var store = try FrameStore(width: server.width, height: server.height)
+        let store = try FrameStore(width: server.width, height: server.height)
         eventForFirstFrame = .connected(name: String(decoding: server.name, as: UTF8.self), store)
 
         stream.send(AppleMessage.viewerInfo)
@@ -55,20 +57,20 @@ final class RFBClient: RemoteClient, @unchecked Sendable {
         stream.send(ClientMessage.bgra32PixelFormat)
         stream.send(ClientMessage.encodings(Encoding.allCases))
         startUpdates(of: store)
+        return store
+    }
 
-        let appleMessages = AppleMessageReader(reader: stream, send: stream.send, onEvent: onEvent)
-        while true {
-            let message = try stream.readUInt8()
-            switch message {
-            case 0: try handleUpdate(&store)
-            case 1: try skipColorMap()
-            case 2: break
-            case 3: try handleClipboard()
-            case AppleMessage.miscellaneousStatus: try appleMessages.readStatus()
-            case AppleMessage.pasteboard: try appleMessages.readPasteboard()
-            case AppleMessage.drag: try appleMessages.skipDrag()
-            default: throw RFBError.corruptData("message \(message)")
-            }
+    private func handleMessage(_ store: inout FrameStore, _ appleMessages: AppleMessageReader) throws {
+        let message = try stream.readUInt8()
+        switch message {
+        case 0: try handleUpdate(&store)
+        case 1: try skipColorMap()
+        case 2: break
+        case 3: try handleClipboard()
+        case AppleMessage.miscellaneousStatus: try appleMessages.readStatus()
+        case AppleMessage.pasteboard: try appleMessages.readPasteboard()
+        case AppleMessage.drag: try appleMessages.skipDrag()
+        default: throw RFBError.corruptData("message \(message)")
         }
     }
 

@@ -37,7 +37,7 @@ final class RecordStream: ByteReader, @unchecked Sendable {
 
     func send(_ message: Data) {
         sendLock.withLock {
-            var rest = message[...]
+            var rest = message
             var records = Data()
             while !rest.isEmpty {
                 records.append(record(rest.prefix(Self.maximumBody)))
