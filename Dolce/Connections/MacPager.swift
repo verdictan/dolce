@@ -24,6 +24,12 @@ struct MacPager: View {
                         ForEach(pages) { page in
                             MacPageView(page: page, pictures: pictures, open: { select(page) }, edit: edit, delete: delete)
                                 .frame(width: width)
+                                .compositingGroup()
+                                .scrollTransition(.interactive, axis: .horizontal) { [reduceMotion] page, phase in
+                                    page
+                                        .opacity(phase.isIdentity ? 1 : 0.5)
+                                        .scaleEffect(phase.isIdentity || reduceMotion ? 1 : 0.94)
+                                }
                         }
                     }
                     .scrollTargetLayout()
@@ -35,6 +41,9 @@ struct MacPager: View {
             }
             if pages.count > 1 {
                 PageDots(count: pages.count, current: shownIndex)
+                    .accessibilityAdjustableAction { direction in
+                        show(shownIndex + (direction == .increment ? 1 : -1))
+                    }
                     .padding(.bottom, 24)
             }
         }
@@ -45,5 +54,10 @@ struct MacPager: View {
     private func select(_ page: MacPage) {
         guard page.id != pages[shownIndex].id else { return open(page) }
         withAnimation(reduceMotion ? nil : .snappy) { current = page.id }
+    }
+
+    private func show(_ index: Int) {
+        guard pages.indices.contains(index) else { return }
+        withAnimation(reduceMotion ? nil : .snappy) { current = pages[index].id }
     }
 }

@@ -15,6 +15,7 @@ struct PageDots: View {
             }
             Text("\(current + 1) of \(count)").font(.footnote).foregroundStyle(.secondary)
         }
+        .animation(.easeOut(duration: 0.2), value: current)
         .accessibilityElement()
         .accessibilityLabel("Mac \(current + 1) of \(count)")
     }

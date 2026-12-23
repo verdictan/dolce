@@ -152,7 +152,7 @@ final class MacEditorTests: XCTestCase {
     }
 
     func testAcknowledgements() {
-        show(savedDraft)
+        screen = Screen(HelpView())
         screen.press("Acknowledgements")
         screen.waitFor("Permission is hereby granted")
     }

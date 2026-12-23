@@ -3,7 +3,7 @@ import SwiftUI
 @MainActor
 @Observable
 final class RemoteSession: Identifiable {
-    enum Phase {
+    enum Phase: Equatable {
         case connecting
         case connected
         case failed(String)
@@ -25,6 +25,7 @@ final class RemoteSession: Identifiable {
     private(set) var usesHighPerformance: Bool
     /// The black area below the picture, until the person uses it for the first time.
     private(set) var trackpadHintArea: CGRect?
+    var lastPicture: UIImage? { pictures[mac.id] }
     var isStandardFallback: Bool { mac.usesHighPerformance && !usesHighPerformance }
 
     @ObservationIgnored weak var display: RemoteDisplayView?

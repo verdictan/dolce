@@ -33,7 +33,9 @@ Touch the picture to control the Mac directly. Use the black area around the pic
 | Zoom | Pinch | Pinch |
 | Move the zoomed picture | Drag three fingers | Drag three fingers |
 
-Tap the small gray handle to show the keyboard, shortcuts and **Disconnect**. On an iPhone in landscape, you can also use the full screen as a trackpad.
+Tap the small gray handle, or swipe it, to show the keyboard, shortcuts and **Disconnect**. On an iPhone in landscape, you can also use the full screen as a trackpad.
+
+To see these gestures in the app, tap **?** on the first screen.
 
 You can also use a hardware keyboard, mouse or trackpad. If iPadOS keeps a keyboard shortcut for itself, such as Command-Space, use **Shortcuts**.
 

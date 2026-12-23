@@ -9,6 +9,8 @@ struct MacsView: View {
     @State private var current: MacPage.ID?
     @State private var editor: MacEditor.Draft?
     @State private var session: RemoteSession?
+    @State private var showsHelp = false
+    @Namespace private var sessionTransition
     @State private var macToRepair: SavedMac?
     @State var failure: String?
     @Environment(\.scenePhase) private var scenePhase
@@ -35,17 +37,13 @@ struct MacsView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .safeAreaInset(edge: .top, alignment: .trailing, spacing: 0) {
-            if !store.isUnreadable {
-                Button("Add Mac", systemImage: "plus", action: addMac)
-                    .labelStyle(.iconOnly)
-                    .font(.title2)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(.rect)
-                    .buttonStyle(.plain)
-                    .hoverEffect(.highlight)
-                    .padding(.horizontal)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            HStack {
+                barButton("Help", "questionmark") { showsHelp = true }
+                Spacer()
+                if !store.isUnreadable { barButton("Add Mac", "plus", action: addMac).keyboardShortcut("n") }
             }
+            .padding(.horizontal)
         }
         .background(Color(.systemBackground))
         .alert("Cannot Delete", item: $failure) { _ in
@@ -53,6 +51,8 @@ struct MacsView: View {
         } message: {
             Text($0)
         }
+        .environment(\.sessionTransition, sessionTransition)
+        .sheet(isPresented: $showsHelp) { HelpView() }
         .sheet(item: $editor) { draft in
             MacEditor(draft: draft) { mac, password in
                 try store.save(mac, password: password)
@@ -66,6 +66,7 @@ struct MacsView: View {
         }
         .fullScreenCover(item: $session, onDismiss: repairMac) { session in
             SessionView(session: session) { macToRepair = session.mac }
+                .navigationTransition(.zoom(sourceID: session.mac.id, in: sessionTransition))
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
             switch phase {
@@ -74,6 +75,16 @@ struct MacsView: View {
             default: break
             }
         }
+    }
+
+    private func barButton(
+        _ title: LocalizedStringKey, _ symbolName: String, action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: symbolName).labelStyle(.iconOnly).font(.title3).frame(width: 30, height: 30)
+        }
+        .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
     }
 
     private func addMac() { editor = MacEditor.Draft() }
@@ -102,7 +113,7 @@ struct MacsView: View {
         do {
             try store.delete(id: mac.id)
         } catch {
-            failure = error.localizedDescription
+            showAfterDialog(error)
         }
     }
 
@@ -110,8 +121,13 @@ struct MacsView: View {
         do {
             try store.deleteUnreadableList()
         } catch {
-            failure = error.localizedDescription
+            showAfterDialog(error)
         }
+    }
+
+    /// SwiftUI can ignore an alert that comes while a dialog closes.
+    private func showAfterDialog(_ error: any Error) {
+        Task { failure = error.localizedDescription }
     }
 
     private func repairMac() {

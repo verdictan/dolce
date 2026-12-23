@@ -17,7 +17,15 @@ struct NoMacsView: View {
             if isBlocked {
                 LocalNetworkLink().buttonStyle(.glassProminent)
             } else {
-                Button("Add Mac", action: add).buttonStyle(.glassProminent)
+                Button("Add Mac", action: add).buttonStyle(.glassProminent).controlSize(.large)
+                HStack(spacing: 8) {
+                    ProgressView()
+                    Text("Looking for Macs on your network")
+                }
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .padding(.top)
+                .accessibilityElement(children: .combine)
             }
         }
     }

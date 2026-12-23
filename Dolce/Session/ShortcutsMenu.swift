@@ -3,15 +3,29 @@ import SwiftUI
 struct ShortcutsMenu: View {
     let session: RemoteSession
     @State var failure: String?
+    @State private var showsGestures = false
 
     var body: some View {
         Menu {
             ShortcutsMenuItems(session: session, failure: $failure)
+            Divider()
+            Button("Touch Gestures", systemImage: "hand.draw") { showsGestures = true }
         } label: {
             Label("Shortcuts", systemImage: "macwindow.on.rectangle")
         }
         .menuStyle(.button)
         .buttonStyle(SessionButtonStyle())
+        .sheet(isPresented: $showsGestures) {
+            NavigationStack {
+                List { GestureList() }
+                    .navigationTitle("Touch Gestures")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) { Button(role: .close) { showsGestures = false } }
+                    }
+            }
+            .presentationDetents([.medium, .large])
+        }
         .alert("Cannot Copy", item: $failure) { _ in
             Button("OK") {}
         } message: {

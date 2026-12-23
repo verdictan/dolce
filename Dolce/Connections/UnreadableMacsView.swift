@@ -11,7 +11,7 @@ struct UnreadableMacsView: View {
             Text("The list of saved Macs is damaged. To add Macs again, delete the list.")
         } actions: {
             Button("Delete List", role: .destructive) { isConfirmingDelete = true }
-                .buttonStyle(.glassProminent)
+                .buttonStyle(.glass)
                 .confirmationDialog(
                     "Delete the list of saved Macs?", isPresented: $isConfirmingDelete, titleVisibility: .visible
                 ) {

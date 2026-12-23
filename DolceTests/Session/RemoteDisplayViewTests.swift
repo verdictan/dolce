@@ -291,6 +291,9 @@ final class RemoteDisplayViewTests: XCTestCase {
         call("handlePinch", pinch)
         pinch.factor = 6
         call("handlePinch", pinch)
+        pinch.fakeState = .ended
+        call("handlePinch", pinch)
+        render(60)
         (pan.place, pan.delta) = (black, CGPoint(x: 1000, y: 0))
         call("handleDrag", pan)
         XCTAssertEqual(session.pointer.x, 199)

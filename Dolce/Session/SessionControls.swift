@@ -20,7 +20,7 @@ struct SessionControls: View {
                 }
             }
         }
-        .animation(reduceMotion ? nil : .snappy, value: session.showsControls)
+        .animation(reduceMotion ? .easeOut(duration: 0.2) : .snappy(duration: 0.3), value: session.showsControls)
     }
 
     private func hasSideControls(_ proxy: GeometryProxy) -> Bool {
@@ -29,6 +29,11 @@ struct SessionControls: View {
             width: proxy.size.width + insets.leading + insets.trailing,
             height: proxy.size.height + insets.top + insets.bottom
         ))
+    }
+
+    /// The controls come out of the handle.
+    private var actionsTransition: AnyTransition {
+        reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.8, anchor: .bottom))
     }
 
     private var bar: some View {
@@ -40,7 +45,7 @@ struct SessionControls: View {
                     HStack(spacing: 36) { actions(hasTrackpadSwitch: false) }
                         .labelStyle(.iconOnly)
                 }
-                .transition(.opacity)
+                .transition(actionsTransition)
             }
             ControlsHandle(session: session, isVertical: false)
         }
@@ -51,7 +56,7 @@ struct SessionControls: View {
             if session.showsControls {
                 actions(hasTrackpadSwitch: true)
                     .labelStyle(.iconOnly)
-                    .transition(.opacity)
+                    .transition(actionsTransition)
             }
             ControlsHandle(session: session, isVertical: true)
         }

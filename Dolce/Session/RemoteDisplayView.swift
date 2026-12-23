@@ -19,6 +19,14 @@ final class RemoteDisplayView: UIView, UIKeyInput {
     private var pressedKeys: [UIKeyboardHIDUsage: UInt32] = [:]
     private var keyRepeat: (code: UIKeyboardHIDUsage, task: Task<Void, Never>)?
     private var isPinching = false
+    private var isScrolling = false
+    private var isMovingViewport = false
+    private var viewportVelocity = CGPoint.zero
+    private var pinchLocation = CGPoint.zero
+    private var scrollMomentum: Momentum?
+    private var viewportMotion: ViewportMotion?
+    private var areaMotion: (start: CGRect, end: CGRect, progress: Spring)?
+    private var isLaidOutForKeyboard = false
     private var lastDragLocation = CGPoint.zero
     private var isDirectTouch = true
 
@@ -72,11 +80,30 @@ final class RemoteDisplayView: UIView, UIKeyInput {
         guard size.width > 0, size.height > 0 else { return }
         metalLayer.drawableSize = size
         viewport.isTopAligned = bounds.height > bounds.width
-        viewport.area = pixels(SessionLayout.pictureArea(
+        setArea(pixels(SessionLayout.pictureArea(
             in: bounds.size, insets: windowInsets, isKeyboardVisible: session.isKeyboardVisible
-        ))
-        if session.isKeyboardVisible { viewport.reveal(session.pointer) }
+        )))
         setNeedsRender()
+    }
+
+    /// The picture moves only for the keyboard. During a rotation, iOS moves the full view.
+    private func setArea(_ area: CGRect) {
+        let isForKeyboard = isLaidOutForKeyboard != session.isKeyboardVisible
+        isLaidOutForKeyboard = session.isKeyboardVisible
+        if !isForKeyboard, let areaMotion, areaMotion.end == area { return }
+        areaMotion = nil
+        guard area != viewport.area else { return }
+        if isForKeyboard, !UIAccessibility.isReduceMotionEnabled {
+            areaMotion = (viewport.area, area, Spring(value: 1))
+        } else {
+            showArea(area)
+        }
+    }
+
+    private func showArea(_ area: CGRect) {
+        viewportMotion = nil
+        viewport.area = area
+        if session.isKeyboardVisible { viewport.reveal(session.pointer) }
     }
 
     /// SwiftUI can remove the safe area of a hosted view. Thus, use the safe area of the window.
@@ -132,7 +159,45 @@ final class RemoteDisplayView: UIView, UIKeyInput {
         session.showTrackpadHint(in: hint.height >= Self.smallestHintHeight ? hint : nil)
     }
 
+    // MARK: Motion
+
+    /// Stops the glide immediately. A picture beyond its limits continues to return.
+    private func stopMotion() {
+        scrollMomentum = nil
+        guard viewportMotion != nil else { return }
+        viewportMotion = ViewportMotion(of: viewport, velocity: .zero, anchor: pinchLocation)
+    }
+
+    private func continueMotion() {
+        let time = displayLink.map { min(max($0.targetTimestamp - $0.timestamp, 1 / 240), 1 / 30) } ?? 1 / 60
+        if var momentum = scrollMomentum {
+            session.scroll(by: momentum.step(time), phase: .none)
+            scrollMomentum = momentum.isStill ? nil : momentum
+            setNeedsRender()
+        }
+        if var motion = viewportMotion {
+            viewportMotion = motion.step(time, &viewport) ? motion : nil
+            setNeedsRender()
+        }
+        if var motion = areaMotion {
+            motion.progress.step(time)
+            let isStill = motion.progress.isStill(within: 0.002)
+            showArea(isStill ? motion.end : motion.end.interpolated(to: motion.start, by: motion.progress.value))
+            areaMotion = isStill ? nil : motion
+            setNeedsRender()
+        }
+    }
+
+    /// Lets the picture glide, and returns it from beyond its limits.
+    private func releaseViewport() {
+        guard !isPinching, !isMovingViewport else { return }
+        viewportMotion = ViewportMotion(of: viewport, velocity: pixels(viewportVelocity), anchor: pinchLocation)
+        viewportVelocity = .zero
+        setNeedsRender()
+    }
+
     @objc private func renderIfNeeded() {
+        continueMotion()
         guard needsRender, let desktop = session.desktop, bounds.width > 0 else {
             idleFrames += 1
             if idleFrames > Self.idleFramesBeforePause { displayLink?.isPaused = true }
@@ -146,7 +211,7 @@ final class RemoteDisplayView: UIView, UIKeyInput {
 
     /// The bar below the picture is only for the controls.
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-        super.point(inside: point, with: event) && pixels(point).y < viewport.area.maxY
+        super.point(inside: point, with: event) && pixels(point).y < (areaMotion?.end ?? viewport.area).maxY
     }
 
     private func installGestures() {
@@ -184,10 +249,14 @@ final class RemoteDisplayView: UIView, UIKeyInput {
 
         add(UIPinchGestureRecognizer(target: self, action: #selector(handlePinch)))
 
-        let wheel = UIPanGestureRecognizer(target: self, action: #selector(handleWheel))
-        wheel.allowedScrollTypesMask = .all
-        wheel.allowedTouchTypes = []
-        addGestureRecognizer(wheel)
+        for (mask, action) in [
+            (UIScrollTypeMask.discrete, #selector(handleWheel)), (.continuous, #selector(handleTrackpadScroll)),
+        ] {
+            let recognizer = UIPanGestureRecognizer(target: self, action: action)
+            recognizer.allowedScrollTypesMask = mask
+            recognizer.allowedTouchTypes = []
+            addGestureRecognizer(recognizer)
+        }
 
         addGestureRecognizer(UIHoverGestureRecognizer(target: self, action: #selector(handleHover)))
     }
@@ -287,31 +356,35 @@ final class RemoteDisplayView: UIView, UIKeyInput {
     }
 
     @objc private func handleTwoFingerPan(_ recognizer: UIPanGestureRecognizer) {
-        let delta = takeDelta(recognizer)
-        if isPinching { return panViewport(by: delta) }
         if recognizer.state == .began {
+            isScrolling = !isPinching
             let location = recognizer.location(in: self)
-            beginTouch(at: location)
-            if isDirectTouch { movePointer(toViewPoint: location) }
+            if isScrolling {
+                beginTouch(at: location)
+                if isDirectTouch { movePointer(toViewPoint: location) }
+            }
         }
-        session.scroll(by: delta, phase: ScrollPhase(recognizer.state))
+        if isScrolling { scroll(recognizer) } else { moveViewport(recognizer) }
     }
 
-    @objc private func handleThreeFingerPan(_ recognizer: UIPanGestureRecognizer) {
-        panViewport(by: takeDelta(recognizer))
-    }
+    @objc private func handleThreeFingerPan(_ recognizer: UIPanGestureRecognizer) { moveViewport(recognizer) }
 
     @objc private func handlePinch(_ recognizer: UIPinchGestureRecognizer) {
         guard recognizer.state == .began || recognizer.state == .changed else {
+            guard isPinching else { return }
             isPinching = false
-            return
+            return releaseViewport()
         }
         if !isPinching {
             guard abs(recognizer.scale - 1) > Self.pinchThreshold else { return }
             isPinching = true
+            if isScrolling { session.scroll(by: .zero, phase: .ended) }
+            isScrolling = false
             recognizer.scale = 1
         }
-        viewport.zoom(by: recognizer.scale, around: pixels(recognizer.location(in: self)))
+        viewportMotion = nil
+        pinchLocation = pixels(recognizer.location(in: self))
+        viewport.pinch(by: recognizer.scale, around: pinchLocation)
         recognizer.scale = 1
         setNeedsRender()
     }
@@ -320,15 +393,32 @@ final class RemoteDisplayView: UIView, UIKeyInput {
         session.scroll(by: takeDelta(recognizer), phase: ScrollPhase(recognizer.state))
     }
 
+    @objc private func handleTrackpadScroll(_ recognizer: UIPanGestureRecognizer) {
+        if recognizer.state == .began { stopMotion() }
+        scroll(recognizer)
+    }
+
+    private func scroll(_ recognizer: UIPanGestureRecognizer) {
+        session.scroll(by: takeDelta(recognizer), phase: ScrollPhase(recognizer.state))
+        guard recognizer.state == .ended else { return }
+        scrollMomentum = Momentum(velocity: recognizer.velocity(in: self))
+        setNeedsRender()
+    }
+
+    private func moveViewport(_ recognizer: UIPanGestureRecognizer) {
+        viewportMotion = nil
+        viewport.drag(by: pixels(takeDelta(recognizer)))
+        setNeedsRender()
+        isMovingViewport = recognizer.state == .began || recognizer.state == .changed
+        guard !isMovingViewport else { return }
+        viewportVelocity = recognizer.state == .ended ? recognizer.velocity(in: self) : .zero
+        releaseViewport()
+    }
+
     @objc private func handleHover(_ recognizer: UIHoverGestureRecognizer) {
         if recognizer.state == .began || recognizer.state == .changed {
             movePointer(toViewPoint: recognizer.location(in: self))
         }
-    }
-
-    private func panViewport(by delta: CGPoint) {
-        viewport.pan(by: pixels(delta))
-        setNeedsRender()
     }
 
     // MARK: Mouse and trackpad
@@ -346,6 +436,7 @@ final class RemoteDisplayView: UIView, UIKeyInput {
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        stopMotion()
         if !isFirstResponder { becomeFirstResponder() }
         if session.showsControls { session.showsControls = false }
         followMouse(touches, event)
@@ -358,6 +449,7 @@ final class RemoteDisplayView: UIView, UIKeyInput {
     // MARK: Hardware keyboard
 
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        scrollMomentum = nil
         var unhandled = presses
         for press in presses {
             guard let key = press.key, let keysym = keysym(for: key) else { continue }
@@ -451,6 +543,15 @@ final class RemoteDisplayView: UIView, UIKeyInput {
             }
         }
         return didResign
+    }
+}
+
+private extension CGRect {
+    func interpolated(to other: CGRect, by amount: CGFloat) -> CGRect {
+        func mix(_ start: CGFloat, _ end: CGFloat) -> CGFloat { start + (end - start) * amount }
+        return CGRect(
+            x: mix(minX, other.minX), y: mix(minY, other.minY), width: mix(width, other.width), height: mix(height, other.height)
+        ).integral
     }
 }
 

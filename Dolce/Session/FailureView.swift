@@ -17,12 +17,12 @@ struct FailureView: View {
                     .buttonStyle(.glassProminent)
                 Button(action: edit) { Text("Edit Mac").frame(maxWidth: .infinity) }
                     .buttonStyle(.glass)
-                Button(action: close) { Text("Close").frame(maxWidth: .infinity) }
-                    .buttonStyle(.glass)
+                Button(action: close) { Text("Close").foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 44) }
+                    .buttonStyle(.borderless)
             }
             .controlSize(.large)
             .fixedSize(horizontal: true, vertical: false)
         }
-        .background(.black.opacity(0.7))
+        .background(.regularMaterial)
     }
 }

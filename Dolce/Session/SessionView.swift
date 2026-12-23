@@ -19,15 +19,24 @@ struct SessionView: View {
                 .accessibilityHidden(true)
             switch session.phase {
             case .connecting:
-                ConnectingView(session: session, cancel: close)
+                ConnectingView(session: session, cancel: close).transition(.opacity)
             case .connected:
                 TrackpadHint(session: session)
                 SessionControls(session: session, close: close)
                 if session.isStandardFallback { StandardModeNotice(timing: session.timing) }
             case .failed(let message):
-                FailureView(message: message, retry: session.connect, edit: edit, close: close)
+                FailureView(message: message, retry: session.connect, edit: edit, close: close).transition(.opacity)
             }
         }
+        .animation(.easeOut(duration: 0.3), value: session.phase)
+        .sensoryFeedback(trigger: session.phase) { _, phase in
+            switch phase {
+            case .connecting: nil
+            case .connected: .success
+            case .failed: .error
+            }
+        }
+        .interactiveDismissDisabled()
         .preferredColorScheme(.dark)
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)

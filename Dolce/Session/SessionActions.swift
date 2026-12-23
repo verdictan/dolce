@@ -16,7 +16,7 @@ struct SessionActions: View {
                     isOn: session.usesFullTrackpad
                 ) { session.usesFullTrackpad.toggle() }
             }
-            Button("Disconnect", systemImage: "xmark", action: close)
+            Button("Disconnect", systemImage: "xmark", role: .destructive, action: close)
                 .buttonStyle(SessionButtonStyle())
         }
     }

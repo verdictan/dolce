@@ -4,6 +4,7 @@ struct StandardModeNotice: View {
     private static let duration: Duration = .seconds(8)
     let timing: Timing
     @State private var isVisible = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack {
@@ -15,7 +16,7 @@ struct StandardModeNotice: View {
                     .padding(.vertical, 10)
                     .glassEffect(.regular.tint(.black.opacity(0.7)), in: .rect(cornerRadius: 20))
                     .padding()
-                    .transition(.opacity)
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
             }
             Spacer()
         }

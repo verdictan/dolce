@@ -15,5 +15,14 @@ struct ConnectingView: View {
         } actions: {
             Button("Cancel", role: .cancel, action: cancel).buttonStyle(.glass).controlSize(.large)
         }
+        .background {
+            if let picture = session.lastPicture {
+                Color.black
+                    .overlay { Image(uiImage: picture).resizable().scaledToFill().blur(radius: 40).opacity(0.35) }
+                    .clipped()
+                    .ignoresSafeArea()
+                    .accessibilityHidden(true)
+            }
+        }
     }
 }

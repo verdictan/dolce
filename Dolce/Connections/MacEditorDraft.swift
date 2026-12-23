@@ -1,7 +1,7 @@
 import Foundation
 
 extension MacEditor {
-    struct Draft: Identifiable {
+    struct Draft: Identifiable, Equatable {
         let id: UUID
         var name = ""
         var host = ""
@@ -40,14 +40,20 @@ extension MacEditor {
             return discovered?.displayName ?? String(localized: "Add Mac")
         }
 
+        private var portNumber: UInt16? {
+            guard let number = try? Int(port, format: .number), let port = UInt16(exactly: number), port > 0 else { return nil }
+            return port
+        }
+
+        var isPortValid: Bool { portNumber != nil }
+
         var mac: SavedMac? {
             let host = host.trimmingCharacters(in: .whitespacesAndNewlines)
             let address: SavedMac.Address
             if let discovered {
                 address = discovered
-            } else if !host.isEmpty, let number = try? Int(port, format: .number),
-                      let port = UInt16(exactly: number), port > 0 {
-                address = .host(host, port: port)
+            } else if !host.isEmpty, let portNumber {
+                address = .host(host, port: portNumber)
             } else {
                 return nil
             }

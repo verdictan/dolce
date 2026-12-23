@@ -4,14 +4,22 @@ struct TrackpadHint: View {
     let session: RemoteSession
 
     var body: some View {
-        if let area = session.trackpadHintArea {
-            Text("Move the pointer from here.")
-                .foregroundStyle(.gray)
-                .multilineTextAlignment(.center)
-                .frame(width: area.width, height: area.height)
-                .position(x: area.midX, y: area.midY)
-                .allowsHitTesting(false)
-                .ignoresSafeArea(.container)
+        ZStack {
+            if let area = session.trackpadHintArea { hint(in: area).transition(.opacity) }
         }
+        .animation(.easeOut(duration: 0.25), value: session.trackpadHintArea == nil)
+    }
+
+    private func hint(in area: CGRect) -> some View {
+        VStack(spacing: 6) {
+            Text("Move the pointer from here.").foregroundStyle(.white.opacity(0.8))
+            Text("Tap to click. Scroll with two fingers.").font(.subheadline).foregroundStyle(.gray)
+        }
+        .multilineTextAlignment(.center)
+        .padding(.horizontal)
+        .frame(width: area.width, height: area.height)
+        .position(x: area.midX, y: area.midY)
+        .allowsHitTesting(false)
+        .ignoresSafeArea(.container)
     }
 }
