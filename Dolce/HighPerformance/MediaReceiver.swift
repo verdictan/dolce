@@ -144,10 +144,10 @@ final class MediaReceiver: @unchecked Sendable {
     private func show(_ picture: CodedPicture) throws {
         guard let composer else { return }
         sendVideoControl(ReceiverReport.acknowledge(picture.order, from: video.source))
-        let (strip, timestamp) = (picture.strip, picture.timestamp)
+        let (strip, timestamp, codedSize) = (picture.strip, picture.timestamp, picture.codedSize)
         try decoder.decode(picture) { [weak self] image in
             if let image {
-                composer.add(image, strip: strip, timestamp: timestamp)
+                composer.add(image, strip: strip, timestamp: timestamp, codedSize: codedSize)
             } else {
                 self?.lock.withLock { self?.hasDecodeFailure = true }
             }

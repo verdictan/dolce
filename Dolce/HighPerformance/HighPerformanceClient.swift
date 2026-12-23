@@ -22,7 +22,6 @@ final class HighPerformanceClient: RemoteClient, @unchecked Sendable {
 
     private enum Phase {
         case creatingDisplay
-        case resizingDisplay
         case ready
     }
 
@@ -41,6 +40,7 @@ final class HighPerformanceClient: RemoteClient, @unchecked Sendable {
     private let stream: ByteStream
     private let credentials: Credentials
     private let target: VirtualDisplay
+    private let refreshRate: Int
     private let onEvent: @Sendable (RFBEvent) -> Void
     private let offer = MediaOffer()
     private let lock = NSLock()
@@ -58,12 +58,13 @@ final class HighPerformanceClient: RemoteClient, @unchecked Sendable {
     private var shownSurface: VideoSurface?
 
     init(
-        endpoint: NWEndpoint, credentials: Credentials, display: VirtualDisplay,
+        endpoint: NWEndpoint, credentials: Credentials, display: VirtualDisplay, refreshRate: Int,
         onEvent: @escaping @Sendable (RFBEvent) -> Void
     ) {
         stream = ByteStream(endpoint: endpoint)
         self.credentials = credentials
         target = display
+        self.refreshRate = refreshRate
         self.onEvent = onEvent
     }
 
@@ -237,7 +238,7 @@ final class HighPerformanceClient: RemoteClient, @unchecked Sendable {
 
     private func createDisplay() {
         phase = .creatingDisplay
-        send(VirtualDisplay.initial.configurationMessage(followsViewer: false))
+        send(target.configurationMessage(refreshRate: refreshRate))
     }
 
     /// The Mac stops the pointer updates after each layout until the viewer asks again.
@@ -252,10 +253,10 @@ final class HighPerformanceClient: RemoteClient, @unchecked Sendable {
         send(AppleMessage.watchPasteboard)
         if !newLayout.isVirtual {
             // A login on the Mac moves the session back to the physical display.
-            if phase != .creatingDisplay { createDisplay() }
+            if phase == .ready { createDisplay() }
             return
         }
-        if phase == .resizingDisplay, newLayout.size == target || newLayout.size != .initial { phase = .ready }
+        phase = .ready
         try offerMedia()
     }
 
@@ -269,12 +270,6 @@ final class HighPerformanceClient: RemoteClient, @unchecked Sendable {
             guard isOfferOpen else { return }
             isOfferOpen = false
             send(ClientMessage.encodings(Encoding.allCases))
-            if phase == .creatingDisplay {
-                phase = .resizingDisplay
-                ports = nil
-                rearm()
-                send(target.configurationMessage(followsViewer: true))
-            }
         case .failure(type: 1, _):
             throw RFBError.highPerformanceInUse
         case .failure(let type, let code):
@@ -292,12 +287,12 @@ final class HighPerformanceClient: RemoteClient, @unchecked Sendable {
 
     /// The Mac takes one offer each time it names its ports.
     private func offerMedia() throws {
-        guard let ports, let layout, layout.isVirtual, !isOfferOpen, phase != .resizingDisplay else { return }
+        guard let ports, let layout, !isOfferOpen, phase == .ready else { return }
         self.ports = nil
         isOfferOpen = true
         lastOffer = (layout.size, .now)
         let receiver = try mediaReceiver(ports)
-        if phase == .ready { receiver.show(on: try VideoSurface(layout.size)) }
+        receiver.show(on: try VideoSurface(layout.size))
         send(try offer.message(for: layout.size))
     }
 

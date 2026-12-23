@@ -15,6 +15,8 @@ struct CodedPicture {
         ParameterSet.allCases.compactMap { set in units.first { Self.kind(of: $0[0]) == set.rawValue } }
     }
 
+    var codedSize: Int { units.reduce(0) { $0 + $1.count } }
+
     var imageUnits: [[UInt8]] { units.filter { Self.kind(of: $0[0]) < ParameterSet.video.rawValue } }
 
     static func kind(of firstByte: UInt8) -> UInt8 { firstByte >> 1 & 0x3F }

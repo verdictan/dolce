@@ -6,14 +6,14 @@ struct VirtualDisplay: Equatable, Sendable {
     /// Two Mac pixels for each point, in both directions.
     static let density = 2
 
-    /// Apple's viewer creates every display with this size first, so that macOS can restore the windows.
-    static let initial = Self(width: 3840, height: 2160)
-
+    private static let largest = Self(width: 3840, height: 2160)
     private static let presets = [
-        Self(width: 2880, height: 1800), initial, Self(width: 2880, height: 1620), Self(width: 2624, height: 1696),
+        Self(width: 2880, height: 1800), largest, Self(width: 2880, height: 1620), Self(width: 2624, height: 1696),
     ]
+    private static let dynamicResolution: UInt32 = 1
+    /// Without this flag the Mac limits the display to 60 Hz.
+    private static let freeRefreshRate: UInt32 = 2
     private static let minimumPoints = CGSize(width: 800, height: 600)
-    private static let refreshRate = 60.0
     private static let millimetresPerPixel = 25.4 / 264
 
     var width: Int
@@ -32,20 +32,20 @@ struct VirtualDisplay: Equatable, Sendable {
             height: Self.minimumPoints.height * CGFloat(Self.density)
         )
         let growth = max(1, minimum.width / long, minimum.height / short)
-        let reduction = min(1, CGFloat(Self.initial.width) / (long * growth), CGFloat(Self.initial.height) / (short * growth))
+        let reduction = min(1, CGFloat(Self.largest.width) / (long * growth), CGFloat(Self.largest.height) / (short * growth))
         func even(_ value: CGFloat) -> Int { Int((value * growth * reduction / 2).rounded()) * 2 }
         // The Mac's strips end two rows too early when this remainder is 2.
         let height = even(short)
         self.init(width: even(long), height: height % 64 == 2 ? height - 2 : height)
     }
 
-    func configurationMessage(followsViewer: Bool) -> Data {
+    func configurationMessage(refreshRate: Int) -> Data {
         let modes = [self] + Self.presets
         let largest = Self(width: modes.map(\.width).max()!, height: modes.map(\.height).max()!)
 
         var descriptor = Data("Screen Sharing Virtual Display".utf8)
         descriptor.append(Data(count: 120 - descriptor.count))
-        descriptor.append(bigEndian: UInt32(followsViewer ? 1 : 0))
+        descriptor.append(bigEndian: Self.dynamicResolution | Self.freeRefreshRate)
         descriptor.append(bigEndian: UInt32(0))
         for side in [largest.width, largest.height] {
             descriptor.append(bigEndian: Float(Double(side) * Self.millimetresPerPixel).bitPattern)
@@ -61,7 +61,7 @@ struct VirtualDisplay: Equatable, Sendable {
             for side in [mode.width, mode.height, mode.width / Self.density, mode.height / Self.density] {
                 descriptor.append(bigEndian: UInt32(side))
             }
-            descriptor.append(bigEndian: Self.refreshRate.bitPattern)
+            descriptor.append(bigEndian: Double(refreshRate).bitPattern)
             descriptor.append(bigEndian: UInt32(0))
         }
 

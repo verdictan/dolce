@@ -3,7 +3,9 @@ import Foundation
 
 /// Shows the strips of one frame together. A frame holds only the strips that changed, and nothing tells how many.
 final class FrameComposer: @unchecked Sendable {
-    private static let longestPause: DispatchTimeInterval = .milliseconds(8)
+    private static let pauseInMotion: DispatchTimeInterval = .milliseconds(4)
+    private static let pauseForSmallChange: DispatchTimeInterval = .milliseconds(1)
+    private static let smallChange = 20_000
 
     private struct Image: @unchecked Sendable { let buffer: CVPixelBuffer }
 
@@ -12,6 +14,7 @@ final class FrameComposer: @unchecked Sendable {
     private let queue = DispatchQueue(label: "dolce.composer", qos: .userInteractive)
     private var pending: [Int: CVPixelBuffer] = [:]
     private var pendingTimestamp: UInt32 = 0
+    private var pendingCodedSize = 0
     private var addedStrips = 0
     private var neverShown = Set(0..<StripStream.stripCount)
 
@@ -20,23 +23,25 @@ final class FrameComposer: @unchecked Sendable {
         self.onFrame = onFrame
     }
 
-    func add(_ buffer: CVPixelBuffer, strip: Int, timestamp: UInt32) {
+    func add(_ buffer: CVPixelBuffer, strip: Int, timestamp: UInt32, codedSize: Int) {
         let image = Image(buffer: buffer)
         queue.async { [self] in
             if !pending.isEmpty, timestamp != pendingTimestamp { show() }
             pendingTimestamp = timestamp
             pending[strip] = image.buffer
+            pendingCodedSize += codedSize
             if pending.count == StripStream.stripCount { return show() }
             addedStrips += 1
             let newest = addedStrips
-            queue.asyncAfter(deadline: .now() + Self.longestPause) { [self] in
+            let pause = pendingCodedSize < Self.smallChange ? Self.pauseForSmallChange : Self.pauseInMotion
+            queue.asyncAfter(deadline: .now() + pause) { [self] in
                 if newest == addedStrips, !pending.isEmpty { show() }
             }
         }
     }
 
     private func show() {
-        defer { pending = [:] }
+        defer { (pending, pendingCodedSize) = ([:], 0) }
         guard surface.show(pending) else { return }
         neverShown.subtract(pending.keys)
         if neverShown.isEmpty { onFrame(surface) }

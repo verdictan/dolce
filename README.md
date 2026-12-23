@@ -7,7 +7,7 @@ Dolce is a VNC viewer for iPhone and iPad. It connects to the Screen Sharing ser
 | | Standard | High Performance |
 | --- | --- | --- |
 | Picture | Lossless, except during motion | HEVC video with full colour detail (4:4:4) |
-| Frame rate | Set by the Mac's VNC server | Up to 60 frames per second |
+| Frame rate | Set by the Mac's VNC server | Up to 120 frames per second, as the screen of your device permits |
 | The Mac's own screen | Stays on | Goes blank, and the windows move to a display that fits your device |
 | Sound | Stays on the Mac | Plays on your device |
 | Encryption | Login only | Login, screen, sound and input |
@@ -15,7 +15,7 @@ Dolce is a VNC viewer for iPhone and iPad. It connects to the Screen Sharing ser
 
 To change the mode, swipe left on the Mac in the list, tap Edit and set High Performance.
 
-On an iPad Pro (M4) and a MacBook Pro (M4 Pro) over Wi-Fi, with a large window in constant motion, High Performance showed 60 frames per second. The median time from input to picture was 51 ms. The same test in Standard mode gave a median of 101 to 163 ms.
+On an iPad Pro (M4) and a MacBook Pro (M4 Pro) over Wi-Fi, with a large window in constant motion, High Performance showed 109 to 119 frames per second. The median time from input to light on the iPad screen was 57 to 59 ms, and 48 to 56 ms on a still screen.
 
 ## Quality in Standard mode
 
@@ -32,6 +32,10 @@ On an iPad Pro (M4) and a MacBook Pro (M4 Pro) over Wi-Fi, with a large window i
 - Pixels unpack while they arrive, on their own thread, directly into memory that the GPU reads.
 - TCP sends each input event immediately, and Wi-Fi treats the traffic as interactive video.
 - The display runs at up to 120 Hz.
+
+## Get the lowest delay
+
+Wi-Fi can cause most of the slowest responses. To check, run `ping` from the Mac to your router. If the time jumps above 50 ms about twice each second, the Mac's radio probably leaves your network for AirDrop, Handoff or Sidecar. Try 5 GHz channel 44 or 149 on your router, because Apple devices use these channels for that traffic. A wired connection for the Mac also removes its part of the delay.
 
 ## Requirements
 

@@ -81,7 +81,8 @@ final class RemoteSession: Identifiable {
         let client: any RemoteClient = if mac.usesHighPerformance {
             HighPerformanceClient(
                 endpoint: mac.address.endpoint, credentials: credentials,
-                display: VirtualDisplay(fitting: Self.screenSize), onEvent: onEvent
+                display: VirtualDisplay(fitting: Self.screenSize),
+                refreshRate: Self.screenRefreshRate, onEvent: onEvent
             )
         } else {
             RFBClient(endpoint: mac.address.endpoint, credentials: credentials, onEvent: onEvent)
@@ -90,10 +91,12 @@ final class RemoteSession: Identifiable {
         client.start()
     }
 
-    private static var screenSize: CGSize {
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        return scenes.first?.screen.nativeBounds.size ?? .zero
+    private static var screen: UIScreen? {
+        UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen }.first
     }
+
+    private static var screenSize: CGSize { screen?.nativeBounds.size ?? .zero }
+    private static var screenRefreshRate: Int { max(60, screen?.maximumFramesPerSecond ?? 0) }
 
     func disconnect() {
         generation += 1
