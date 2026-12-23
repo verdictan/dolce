@@ -14,9 +14,10 @@ struct ShortcutsMenu: View {
             Divider()
             shortcut("Lock Mac", "lock", 0x71, [.control, .command])
         } label: {
-            GlassKeyLabel(title: "Mac Shortcuts", symbolName: "macwindow.on.rectangle")
+            Label("Shortcuts", systemImage: "macwindow.on.rectangle")
         }
-        .buttonStyle(.plain)
+        .menuStyle(.button)
+        .buttonStyle(SessionButtonStyle())
         .alert("Cannot Copy", item: $failure) { _ in
             Button("OK") {}
         } message: {

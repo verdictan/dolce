@@ -108,7 +108,7 @@ final class HighPerformanceClient: RemoteClient, @unchecked Sendable {
     private func run() throws {
         try stream.open(timeout: Self.connectTimeout)
         let handshake = Handshake(stream: stream, credentials: credentials, dialect: .apple)
-        guard let loginKey = try handshake.logIn() else { throw RFBError.usernameRequired }
+        guard let loginKey = try handshake.logIn() else { throw RFBError.highPerformanceUnsupported }
         let server = try handshake.openDesktop()
         try readCapabilities(server.name)
 

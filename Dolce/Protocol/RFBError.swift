@@ -17,6 +17,13 @@ enum RFBError: LocalizedError {
     case noVideo
     case videoUndecodable(OSStatus)
 
+    var isHighPerformanceUnavailable: Bool {
+        switch self {
+        case .highPerformanceUnsupported, .videoRefused, .videoUndecodable: true
+        default: false
+        }
+    }
+
     var errorDescription: String? {
         switch self {
         case .unreachable(let reason): String(localized: "Cannot connect to the Mac. \(reason)")
@@ -29,10 +36,10 @@ enum RFBError: LocalizedError {
         case .loginFailed(let reason): String(localized: "The Mac did not accept the login. Make sure that the user name and the password are correct. \(reason)")
         case .corruptData(let detail): String(localized: "The Mac sent data that Dolce cannot read (\(detail)).")
         case .desktopTooLarge: String(localized: "The Mac desktop is too large for this device.")
-        case .highPerformanceUnsupported: String(localized: "This Mac does not have High Performance mode. Edit the Mac and select Standard mode.")
+        case .highPerformanceUnsupported: String(localized: "This Mac does not have High Performance mode.")
         case .highPerformanceInUse: String(localized: "A different device uses High Performance mode with this Mac.")
         case .videoRefused(let type, let code): String(localized: "The Mac could not start the video (\(String(type)), \(String(code))).")
-        case .noVideo: String(localized: "The video from the Mac does not arrive. Make sure that a firewall or a VPN does not block UDP ports 5900 and 5901.")
+        case .noVideo: String(localized: "The video from the Mac does not arrive. Make sure that a firewall or a VPN does not block UDP ports 5900 and 5901. You can also edit the Mac and turn on Keep the Mac screen on.")
         case .videoUndecodable(let status): String(localized: "This device cannot decode the video from the Mac (\(String(status))).")
         }
     }

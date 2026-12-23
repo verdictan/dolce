@@ -3,52 +3,62 @@ import SwiftUI
 struct SessionControls: View {
     let session: RemoteSession
     let close: () -> Void
-    @AppStorage("controlsCorner") private var corner = ControlsCorner.bottomTrailing
-    @AppStorage("showsControls") private var isExpanded = true
-    @GestureState private var dragOffset = CGSize.zero
-    @State private var isShowingGestures = false
-    @Namespace private var glass
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private var isDragging: Bool { dragOffset != .zero }
 
     var body: some View {
         GeometryReader { proxy in
-            let bar = ControlBar(
-                session: session, corner: $corner, isExpanded: $isExpanded, glass: glass, close: close
-            ) { isShowingGestures = true }
-                .highPriorityGesture(moveGesture(in: proxy.size))
-            GlassEffectContainer {
-                VStack(alignment: corner.alignment.horizontal) {
-                    if corner.isTop { bar }
-                    if session.isKeyboardVisible {
-                        KeyRow(session: session)
-                            .glassEffect(.regular.interactive(), in: .capsule)
-                            .glassEffectID("keys", in: glass)
-                    }
-                    if !corner.isTop { bar }
+            Group {
+                if session.isKeyboardVisible {
+                    KeyRow(session: session)
+                        .frame(height: SessionLayout.keyRowHeight)
+                        .frame(maxHeight: .infinity, alignment: .bottom)
+                } else if hasSideControls(proxy) {
+                    sideControls.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                } else {
+                    bar.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 }
             }
-            .offset(dragOffset)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: corner.alignment)
-            .animation(isDragging || reduceMotion ? nil : .snappy, value: isDragging)
         }
-        .padding()
-        .animation(reduceMotion ? nil : .snappy, value: isExpanded)
-        .animation(reduceMotion ? nil : .snappy, value: session.isKeyboardVisible)
-        .sheet(isPresented: $isShowingGestures) { GestureGuide(session: session) }
+        .animation(reduceMotion ? nil : .snappy, value: session.showsControls)
     }
 
-    private func moveGesture(in size: CGSize) -> some Gesture {
-        DragGesture(minimumDistance: 12, coordinateSpace: .global)
-            .updating($dragOffset) { drag, offset, _ in offset = drag.translation }
-            .onEnded { drag in
-                let end = drag.predictedEndTranslation
-                let isTop = corner.isTop ? end.height < size.height / 2 : end.height < -size.height / 2
-                let isLeading = corner.isLeading ? end.width < size.width / 3 : end.width < -size.width / 3
-                withAnimation(reduceMotion ? nil : .snappy) {
-                    corner = ControlsCorner(isTop: isTop, isLeading: isLeading)
+    private func hasSideControls(_ proxy: GeometryProxy) -> Bool {
+        let insets = proxy.safeAreaInsets
+        return SessionLayout.hasSideControls(in: CGSize(
+            width: proxy.size.width + insets.leading + insets.trailing,
+            height: proxy.size.height + insets.top + insets.bottom
+        ))
+    }
+
+    private var bar: some View {
+        VStack(spacing: 0) {
+            if session.showsControls {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: sizeClass == .regular ? 72 : 36) { actions(hasTrackpadSwitch: false) }
+                        .labelStyle(.titleOnly)
+                    HStack(spacing: 36) { actions(hasTrackpadSwitch: false) }
+                        .labelStyle(.iconOnly)
                 }
+                .transition(.opacity)
             }
+            ControlsHandle(session: session, isVertical: false)
+        }
+    }
+
+    private var sideControls: some View {
+        VStack(spacing: 8) {
+            if session.showsControls {
+                actions(hasTrackpadSwitch: true)
+                    .labelStyle(.iconOnly)
+                    .transition(.opacity)
+            }
+            ControlsHandle(session: session, isVertical: true)
+        }
+        .frame(width: SessionLayout.sideWidth)
+    }
+
+    private func actions(hasTrackpadSwitch: Bool) -> some View {
+        SessionActions(session: session, hasTrackpadSwitch: hasTrackpadSwitch, close: close)
     }
 }

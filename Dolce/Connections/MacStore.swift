@@ -5,6 +5,7 @@ import Observation
 @Observable
 final class MacStore {
     private static let key = "savedMacs"
+    let pictures = MacPictures()
     private(set) var macs: [SavedMac] = []
     private(set) var isUnreadable = false
 
@@ -19,6 +20,7 @@ final class MacStore {
 
     func deleteUnreadableList() throws {
         try PasswordVault.deleteAll()
+        try pictures.deleteAll()
         UserDefaults.standard.removeObject(forKey: Self.key)
         isUnreadable = false
     }
@@ -31,10 +33,11 @@ final class MacStore {
         commit(updated, data)
     }
 
-    func delete(_ mac: SavedMac) throws {
-        let updated = macs.filter { $0.id != mac.id }
+    func delete(id: SavedMac.ID) throws {
+        let updated = macs.filter { $0.id != id }
         let data = try JSONEncoder().encode(updated)
-        try PasswordVault.delete(for: mac.id)
+        try PasswordVault.delete(for: id)
+        try pictures.delete(for: id)
         commit(updated, data)
     }
 

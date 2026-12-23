@@ -3,21 +3,25 @@ import CoreGraphics
 /// Maps desktop pixels to screen pixels.
 struct Viewport {
     var desktop = CGSize(width: 1, height: 1) { didSet { settle() } }
-    var screen = CGSize(width: 1, height: 1) { didSet { settle() } }
+    /// The part of the screen that can show the desktop.
+    var area = CGRect(x: 0, y: 0, width: 1, height: 1) { didSet { settle() } }
+    var isTopAligned = false { didSet { settle() } }
     private(set) var zoom: CGFloat = 1
     private var center = CGPoint.zero
 
-    private var fitScale: CGFloat { min(screen.width / desktop.width, screen.height / desktop.height) }
+    private var fitScale: CGFloat { min(area.width / desktop.width, area.height / desktop.height) }
     private var maximumZoom: CGFloat { max(4, 3 / fitScale) }
     var scale: CGFloat { fitScale * zoom }
 
     var frame: CGRect {
         CGRect(
-            x: (screen.width / 2 - center.x * scale).rounded(),
-            y: (screen.height / 2 - center.y * scale).rounded(),
+            x: (area.midX - center.x * scale).rounded(),
+            y: (area.midY - center.y * scale).rounded(),
             width: desktop.width * scale, height: desktop.height * scale
         )
     }
+
+    var visibleFrame: CGRect { frame.intersection(area) }
 
     func desktopPoint(_ point: CGPoint) -> CGPoint {
         clampToDesktop(CGPoint(x: (point.x - frame.minX) / scale, y: (point.y - frame.minY) / scale))
@@ -41,8 +45,8 @@ struct Viewport {
         let fixed = CGPoint(x: (anchor.x - frame.minX) / scale, y: (anchor.y - frame.minY) / scale)
         zoom = min(max(zoom * factor, 1), maximumZoom)
         center = CGPoint(
-            x: fixed.x - (anchor.x - screen.width / 2) / scale,
-            y: fixed.y - (anchor.y - screen.height / 2) / scale
+            x: fixed.x - (anchor.x - area.midX) / scale,
+            y: fixed.y - (anchor.y - area.midY) / scale
         )
         settle()
     }
@@ -54,7 +58,7 @@ struct Viewport {
     }
 
     mutating func reveal(_ point: CGPoint) {
-        let reach = CGSize(width: screen.width * 0.35 / scale, height: screen.height * 0.35 / scale)
+        let reach = CGSize(width: area.width * 0.35 / scale, height: area.height * 0.35 / scale)
         center.x = min(max(center.x, point.x - reach.width), point.x + reach.width)
         center.y = min(max(center.y, point.y - reach.height), point.y + reach.height)
         settle()
@@ -62,8 +66,11 @@ struct Viewport {
 
     private mutating func settle() {
         zoom = min(max(zoom, 1), maximumZoom)
-        center.x = settled(center.x, desktop: desktop.width, visible: screen.width / scale)
-        center.y = settled(center.y, desktop: desktop.height, visible: screen.height / scale)
+        center.x = settled(center.x, desktop: desktop.width, visible: area.width / scale)
+        let visibleHeight = area.height / scale
+        center.y = isTopAligned && visibleHeight >= desktop.height
+            ? visibleHeight / 2
+            : settled(center.y, desktop: desktop.height, visible: visibleHeight)
     }
 
     private func settled(_ value: CGFloat, desktop: CGFloat, visible: CGFloat) -> CGFloat {

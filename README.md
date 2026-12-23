@@ -34,21 +34,22 @@ You must have Xcode 27 on a Mac.
 2. Turn on Screen Sharing.
 3. On your device, open Dolce.
 4. If iOS asks for access to the local network, tap **Allow**.
-5. Tap your Mac in the list. If the Mac is not in the list, tap **+** and type its address.
+5. Swipe to your Mac and tap **Set Up**. If you do not see the Mac, tap **+** and type its address.
 6. Type the user name and the password of your Mac account.
-7. Select a mode.
-8. Tap **Connect**.
+7. Tap **Connect**.
 
-Dolce keeps the Mac in the list. To connect again, tap the Mac. To change its data, tap the info button (ⓘ).
+Dolce keeps the Mac and shows its last picture. To connect again, tap the picture. To change the data of the Mac or to delete the Mac, tap **Edit**.
 
 ## Select a mode
+
+Dolce uses High Performance mode. If the Mac or your device cannot use this mode, Dolce connects in Standard mode and shows a message. To always use Standard mode, edit the Mac and turn on **Keep the Mac screen on**.
 
 | | Standard | High Performance |
 | --- | --- | --- |
 | Picture | Exact, but with fewer colors during motion | HEVC video with full color data (4:4:4) |
 | Frame rate | The VNC server of the Mac sets the rate | A maximum of 120 frames per second |
 | Mac screen | Stays on | Goes blank |
-| Mac windows | Stay on the Mac screen | Move to a virtual display with the size of the Dolce window when you connect |
+| Mac windows | Stay on the Mac screen | Move to a virtual display with the size of the picture area when you connect |
 | Sound | Stays on the Mac | Comes from your device |
 | Encrypted data | Login | Login, screen, sound and input |
 | Mac | All Macs with Screen Sharing | Macs with Apple silicon |
@@ -63,39 +64,40 @@ Use High Performance mode for smooth motion and a short delay. Use Standard mode
 
 ### Gestures
 
-| Action | Trackpad | Direct Touch |
+Touch the picture to control the Mac directly. Touch the black area around the picture to use it as a trackpad.
+
+| Action | On the picture | On the black area |
 | --- | --- | --- |
-| Move the pointer | Drag one finger | Tap |
+| Move the pointer | Tap | Drag one finger |
 | Click | Tap | Tap |
-| Right-click | Tap with two fingers | Hold, or tap with two fingers |
-| Drag an object | Hold, then drag | Drag one finger |
+| Right-click | Hold, or tap with two fingers | Tap with two fingers |
+| Drag an object | Drag one finger | Hold, then drag |
 | Scroll | Drag two fingers | Drag two fingers |
 | Zoom | Pinch | Pinch |
 | Move the zoomed picture | Drag three fingers | Drag three fingers |
 
-To see this list in the app, tap **Options** > **Gestures**.
-
 ### Controls
 
-The controls are on top of the picture.
+Tap the small gray handle to show the controls. Touch the Mac or tap the handle again to hide them. The controls are not on top of the picture.
 
 | Control | Function |
 | --- | --- |
-| Disconnect | Stops the session |
 | Keyboard | Shows the keyboard and the Mac keys |
-| Mac Shortcuts | Opens Spotlight or Mission Control, goes to the previous app, copies your clipboard to the Mac, or locks the Mac |
-| Options | Changes the pointer, the zoom, the color and the position of the controls |
-| Hide Controls | Makes the controls small |
+| Shortcuts | Opens Spotlight or Mission Control, goes to the previous app, copies your clipboard to the Mac, or locks the Mac |
+| Trackpad (only on an iPhone in landscape) | Uses the full screen as a trackpad |
+| Disconnect | Stops the session |
 
-If the controls are on top of an item that you must see, drag them to a different corner.
-
-You can also use a hardware keyboard, a mouse or a trackpad. iPadOS keeps some keyboard shortcuts for its own functions. An example is Command-Space. For these shortcuts, use **Mac Shortcuts**.
+You can also use a hardware keyboard, a mouse or a trackpad. iPadOS keeps some keyboard shortcuts for its own functions. An example is Command-Space. For these shortcuts, use **Shortcuts**.
 
 ## Security
 
 **WARNING: IN STANDARD MODE, ONLY THE LOGIN IS ENCRYPTED. OTHER PERSONS ON THE NETWORK CAN READ THE SCREEN DATA AND THE KEYS THAT YOU PRESS. IF YOU DO NOT CONTROL THE NETWORK, USE A VPN.**
 
 High Performance mode encrypts the login, the screen, the sound and the input. Dolce keeps your password in the Keychain of your device.
+
+If High Performance mode is not available, Dolce changes to Standard mode automatically. Dolce then shows a message that only the login is encrypted.
+
+When you disconnect or go to a different app, Dolce saves a picture of the Mac screen on your device. iOS encrypts this file while the device is locked, and backups do not include it. If you delete the Mac, Dolce deletes the picture.
 
 ## Decrease the delay
 

@@ -19,9 +19,11 @@ struct SessionView: View {
                 .accessibilityHidden(true)
             switch session.phase {
             case .connecting:
-                ConnectingView(mac: session.mac, cancel: close)
+                ConnectingView(session: session, cancel: close)
             case .connected:
+                TrackpadHint(session: session)
                 SessionControls(session: session, close: close)
+                if session.isStandardFallback { StandardModeNotice() }
             case .failed(let message):
                 FailureView(message: message, retry: session.connect, edit: edit, close: close)
             }
@@ -39,7 +41,9 @@ struct SessionView: View {
             switch phase {
             case .background: session.suspend()
             case .active: session.resume()
-            default: session.display?.releaseHardwareKeys()
+            default:
+                session.display?.releaseHardwareKeys()
+                session.savePicture()
             }
         }
     }
@@ -50,6 +54,7 @@ struct SessionView: View {
     }
 
     private func close() {
+        session.savePicture()
         session.disconnect()
         dismiss()
     }

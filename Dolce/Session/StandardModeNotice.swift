@@ -1,0 +1,31 @@
+import SwiftUI
+
+struct StandardModeNotice: View {
+    private static let duration: Duration = .seconds(8)
+    @State private var isVisible = true
+
+    var body: some View {
+        VStack {
+            if isVisible {
+                Text("High Performance is not available. Only the login is encrypted.")
+                    .font(.subheadline)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal)
+                    .padding(.vertical, 10)
+                    .glassEffect(.regular.tint(.black.opacity(0.7)), in: .rect(cornerRadius: 20))
+                    .padding()
+                    .transition(.opacity)
+            }
+            Spacer()
+        }
+        .allowsHitTesting(false)
+        .animation(.default, value: isVisible)
+        .task {
+            AccessibilityNotification.Announcement(
+                String(localized: "High Performance is not available. Only the login is encrypted.")
+            ).post()
+            try? await Task.sleep(for: Self.duration)
+            isVisible = false
+        }
+    }
+}

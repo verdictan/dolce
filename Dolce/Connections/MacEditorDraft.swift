@@ -8,9 +8,10 @@ extension MacEditor {
         var port = String(SavedMac.Address.standardPort)
         var username = ""
         var password = ""
-        var mode = ConnectionMode.standard
+        var keepsMacScreenOn = false
         var discovered: SavedMac.Address?
         var connectsAfterSaving = true
+        private(set) var isSaved = false
 
         init(address: SavedMac.Address? = nil) {
             id = UUID()
@@ -22,7 +23,8 @@ extension MacEditor {
             id = mac.id
             name = mac.name
             username = mac.username
-            mode = mac.mode
+            keepsMacScreenOn = !mac.usesHighPerformance
+            isSaved = true
             self.password = password
             self.connectsAfterSaving = connectsAfterSaving
             switch mac.address {
@@ -31,6 +33,11 @@ extension MacEditor {
                 self.host = host
                 self.port = String(port)
             }
+        }
+
+        var title: String {
+            if !name.isEmpty { return name }
+            return discovered?.displayName ?? String(localized: "Add Mac")
         }
 
         var mac: SavedMac? {
@@ -47,7 +54,7 @@ extension MacEditor {
             guard !username.isEmpty, !password.isEmpty else { return nil }
             return SavedMac(
                 id: id, name: name.isEmpty ? address.displayName : name, address: address, username: username,
-                usesHighPerformance: mode == .highPerformance
+                usesHighPerformance: !keepsMacScreenOn
             )
         }
     }

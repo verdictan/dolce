@@ -7,6 +7,7 @@ final class RemoteDisplayView: UIView, UIKeyInput {
     private static let keyRepeatDelay: Duration = .milliseconds(400)
     private static let keyRepeatInterval: Duration = .milliseconds(35)
     private static let pinchThreshold: CGFloat = 0.1
+    private static let smallestHintHeight: CGFloat = 120
 
     private let session: RemoteSession
     private let renderer = DesktopRenderer()
@@ -19,6 +20,7 @@ final class RemoteDisplayView: UIView, UIKeyInput {
     private var keyRepeat: (code: UIKeyboardHIDUsage, task: Task<Void, Never>)?
     private var isPinching = false
     private var lastDragLocation = CGPoint.zero
+    private var isDirectTouch = true
 
     private var metalLayer: CAMetalLayer { layer as! CAMetalLayer }
 
@@ -32,12 +34,12 @@ final class RemoteDisplayView: UIView, UIKeyInput {
         metalLayer.pixelFormat = .bgra8Unorm
         metalLayer.framebufferOnly = true
         metalLayer.isOpaque = true
+        metalLayer.colorspace = CGColorSpace(name: CGColorSpace.displayP3)
         inputAssistantItem.leadingBarButtonGroups = []
         inputAssistantItem.trailingBarButtonGroups = []
         installGestures()
         addInteraction(UIPointerInteraction(delegate: self))
         session.display = self
-        colorSpaceChanged()
         if let shape = session.cursorShape { renderer.setCursor(shape) }
         desktopChanged()
         registerForTraitChanges([UITraitDisplayScale.self]) { (view: RemoteDisplayView, _) in view.setNeedsLayout() }
@@ -57,6 +59,7 @@ final class RemoteDisplayView: UIView, UIKeyInput {
         link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
         link.add(to: .main, forMode: .common)
         displayLink = link
+        setNeedsLayout()
         becomeFirstResponder()
         Task { [session] in session.start() }
     }
@@ -68,9 +71,28 @@ final class RemoteDisplayView: UIView, UIKeyInput {
         let size = CGSize(width: (bounds.width * scale).rounded(), height: (bounds.height * scale).rounded())
         guard size.width > 0, size.height > 0 else { return }
         metalLayer.drawableSize = size
-        viewport.screen = size
+        viewport.isTopAligned = bounds.height > bounds.width
+        viewport.area = pixels(SessionLayout.pictureArea(
+            in: bounds.size, insets: windowInsets, isKeyboardVisible: session.isKeyboardVisible
+        ))
         if session.isKeyboardVisible { viewport.reveal(session.pointer) }
         setNeedsRender()
+    }
+
+    /// SwiftUI can remove the safe area of a hosted view. Thus, use the safe area of the window.
+    private var windowInsets: UIEdgeInsets {
+        guard let window else { return .zero }
+        let frame = convert(bounds, to: window)
+        let safe = window.bounds.inset(by: window.safeAreaInsets)
+        return UIEdgeInsets(
+            top: max(0, safe.minY - frame.minY), left: max(0, safe.minX - frame.minX),
+            bottom: max(0, frame.maxY - safe.maxY), right: max(0, frame.maxX - safe.maxX)
+        )
+    }
+
+    override func safeAreaInsetsDidChange() {
+        super.safeAreaInsetsDidChange()
+        setNeedsLayout()
     }
 
     func setNeedsRender() {
@@ -95,18 +117,19 @@ final class RemoteDisplayView: UIView, UIKeyInput {
     }
 
     func pointerMoved() {
-        if session.pointerMode == .trackpad { viewport.reveal(session.pointer) }
+        if !isDirectTouch { viewport.reveal(session.pointer) }
         setNeedsRender()
     }
 
-    func colorSpaceChanged() {
-        metalLayer.colorspace = CGColorSpace(name: session.usesWideColor || session.mac.usesHighPerformance ? CGColorSpace.displayP3 : CGColorSpace.sRGB)
-        setNeedsRender()
+    func picture(of desktop: any Desktop) async -> CGImage? {
+        await renderer.picture(of: desktop, maximumWidth: MacPictures.maximumWidth)
     }
 
-    func resetZoom() {
-        viewport.reset()
-        setNeedsRender()
+    private func updateTrackpadHint() {
+        let (picture, area) = (viewport.visibleFrame, viewport.area)
+        let hint = CGRect(x: area.minX, y: picture.maxY, width: area.width, height: area.maxY - picture.maxY)
+            .applying(CGAffineTransform(scaleX: 1 / contentScaleFactor, y: 1 / contentScaleFactor))
+        session.showTrackpadHint(in: hint.height >= Self.smallestHintHeight ? hint : nil)
     }
 
     @objc private func renderIfNeeded() {
@@ -115,10 +138,16 @@ final class RemoteDisplayView: UIView, UIKeyInput {
             if idleFrames > Self.idleFramesBeforePause { displayLink?.isPaused = true }
             return
         }
+        updateTrackpadHint()
         needsRender = !renderer.draw(desktop, viewport: viewport, pointer: session.pointer, on: metalLayer)
     }
 
     // MARK: Touch
+
+    /// The bar below the picture is only for the controls.
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        super.point(inside: point, with: event) && pixels(point).y < viewport.area.maxY
+    }
 
     private func installGestures() {
         let fingers = [UITouch.TouchType.direct, .pencil].map { NSNumber(value: $0.rawValue) }
@@ -167,6 +196,18 @@ final class RemoteDisplayView: UIView, UIKeyInput {
         CGPoint(x: point.x * contentScaleFactor, y: point.y * contentScaleFactor)
     }
 
+    private func pixels(_ rectangle: CGRect) -> CGRect {
+        rectangle.applying(CGAffineTransform(scaleX: contentScaleFactor, y: contentScaleFactor)).integral
+    }
+
+    /// A touch on the picture is direct. A touch on the black area uses it as a trackpad.
+    private func beginTouch(at point: CGPoint) {
+        let isTrackpadOnly = session.usesFullTrackpad
+            && window.map { SessionLayout.hasSideControls(in: $0.bounds.size) } == true
+        isDirectTouch = !isTrackpadOnly && viewport.visibleFrame.contains(pixels(point))
+        if !isDirectTouch { session.trackpadUsed() }
+    }
+
     private func movePointer(toViewPoint point: CGPoint) {
         session.movePointer(to: viewport.desktopPoint(pixels(point)))
     }
@@ -189,15 +230,17 @@ final class RemoteDisplayView: UIView, UIKeyInput {
     @objc private func handleDrag(_ recognizer: UIPanGestureRecognizer) {
         let delta = takeDelta(recognizer)
         let location = recognizer.location(in: self)
-        switch (session.pointerMode, recognizer.state) {
-        case (.trackpad, .began), (.trackpad, .changed):
+        let start = CGPoint(x: location.x - delta.x, y: location.y - delta.y)
+        if recognizer.state == .began { beginTouch(at: start) }
+        switch (isDirectTouch, recognizer.state) {
+        case (false, .began), (false, .changed):
             let velocity = recognizer.velocity(in: self)
             movePointer(byViewDelta: delta, speed: hypot(velocity.x, velocity.y))
-        case (.touch, .began):
-            movePointer(toViewPoint: CGPoint(x: location.x - delta.x, y: location.y - delta.y))
+        case (true, .began):
+            movePointer(toViewPoint: start)
             session.setButtons(.left)
             movePointer(toViewPoint: location)
-        case (.touch, .changed):
+        case (true, .changed):
             movePointer(toViewPoint: location)
         case (_, .ended), (_, .cancelled), (_, .failed):
             session.setButtons([])
@@ -208,16 +251,17 @@ final class RemoteDisplayView: UIView, UIKeyInput {
 
     @objc private func handleHold(_ recognizer: UILongPressGestureRecognizer) {
         let location = recognizer.location(in: self)
-        switch (session.pointerMode, recognizer.state) {
-        case (.trackpad, .began):
+        if recognizer.state == .began { beginTouch(at: location) }
+        switch (isDirectTouch, recognizer.state) {
+        case (false, .began):
             lastDragLocation = location
             session.setButtons(.left)
             UIImpactFeedbackGenerator(style: .light, view: self).impactOccurred()
-        case (.trackpad, .changed):
+        case (false, .changed):
             let delta = CGPoint(x: location.x - lastDragLocation.x, y: location.y - lastDragLocation.y)
             lastDragLocation = location
             movePointer(byViewDelta: delta, speed: 0)
-        case (.touch, .began):
+        case (true, .began):
             movePointer(toViewPoint: location)
             session.click(.right)
             UIImpactFeedbackGenerator(style: .light, view: self).impactOccurred()
@@ -229,20 +273,26 @@ final class RemoteDisplayView: UIView, UIKeyInput {
     }
 
     @objc private func handleTap(_ recognizer: UITapGestureRecognizer) {
-        if session.pointerMode == .touch { movePointer(toViewPoint: recognizer.location(in: self)) }
-        session.click(.left)
+        click(.left, at: recognizer.location(in: self))
     }
 
     @objc private func handleSecondaryTap(_ recognizer: UITapGestureRecognizer) {
-        if session.pointerMode == .touch { movePointer(toViewPoint: recognizer.location(in: self)) }
-        session.click(.right)
+        click(.right, at: recognizer.location(in: self))
+    }
+
+    private func click(_ button: PointerButtons, at point: CGPoint) {
+        beginTouch(at: point)
+        if isDirectTouch { movePointer(toViewPoint: point) }
+        session.click(button)
     }
 
     @objc private func handleTwoFingerPan(_ recognizer: UIPanGestureRecognizer) {
         let delta = takeDelta(recognizer)
         if isPinching { return panViewport(by: delta) }
-        if recognizer.state == .began, session.pointerMode == .touch {
-            movePointer(toViewPoint: recognizer.location(in: self))
+        if recognizer.state == .began {
+            let location = recognizer.location(in: self)
+            beginTouch(at: location)
+            if isDirectTouch { movePointer(toViewPoint: location) }
         }
         session.scroll(by: delta, phase: ScrollPhase(recognizer.state))
     }
@@ -297,6 +347,7 @@ final class RemoteDisplayView: UIView, UIKeyInput {
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         if !isFirstResponder { becomeFirstResponder() }
+        if session.showsControls { session.showsControls = false }
         followMouse(touches, event)
     }
 
@@ -388,6 +439,7 @@ final class RemoteDisplayView: UIView, UIKeyInput {
     func keyboardVisibilityChanged() {
         if !isFirstResponder { becomeFirstResponder() }
         reloadInputViews()
+        setNeedsLayout()
     }
 
     override func resignFirstResponder() -> Bool {

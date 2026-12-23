@@ -17,7 +17,7 @@ struct UnreadableMacsView: View {
                 ) {
                     Button("Delete List", role: .destructive, action: delete)
                 } message: {
-                    Text("Dolce removes all saved addresses and passwords from this device. You cannot undo this.")
+                    Text("Dolce removes all saved addresses, passwords and pictures from this device. You cannot undo this.")
                 }
         }
     }

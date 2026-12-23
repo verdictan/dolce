@@ -8,7 +8,7 @@ struct SavedMac: Codable, Identifiable, Hashable {
     private var highPerformance: Bool?
 
     var usesHighPerformance: Bool {
-        get { highPerformance == true }
+        get { highPerformance ?? true }
         set { highPerformance = newValue }
     }
 

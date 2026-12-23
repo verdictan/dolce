@@ -71,8 +71,17 @@ final class DesktopRenderer {
         pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
         guard let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { return false }
 
+        let screen = CGSize(width: drawable.texture.width, height: drawable.texture.height)
+        let visible = viewport.area.intersection(CGRect(origin: .zero, size: screen))
+        guard !visible.isEmpty else {
+            encoder.endEncoding()
+            return false
+        }
+        encoder.setScissorRect(MTLScissorRect(
+            x: Int(visible.minX), y: Int(visible.minY), width: Int(visible.width), height: Int(visible.height)
+        ))
         encoder.setRenderPipelineState(desktopPipeline)
-        drawQuad(Quad(viewport.frame, in: viewport.screen, texelsPerPixel: 1 / viewport.scale), desktop.texture, encoder)
+        drawQuad(Quad(viewport.frame, in: screen, texelsPerPixel: 1 / viewport.scale), desktop.texture, encoder)
 
         if let cursorTexture {
             let position = viewport.screenPoint(pointer)
@@ -84,12 +93,58 @@ final class DesktopRenderer {
                 height: CGFloat(cursorShape.height) * scale
             )
             encoder.setRenderPipelineState(cursorPipeline)
-            drawQuad(Quad(rectangle, in: viewport.screen, texelsPerPixel: 1), cursorTexture, encoder)
+            drawQuad(Quad(rectangle, in: screen, texelsPerPixel: 1), cursorTexture, encoder)
         }
         encoder.endEncoding()
         commands.present(drawable)
         commands.commit()
         return true
+    }
+
+    func picture(of desktop: any Desktop, maximumWidth: Int) async -> CGImage? {
+        let width = min(desktop.width, maximumWidth)
+        let height = max(1, desktop.height * width / desktop.width)
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false
+        )
+        descriptor.storageMode = .shared
+        descriptor.usage = .renderTarget
+        let pass = MTLRenderPassDescriptor()
+        guard let texture = Graphics.shared.device.makeTexture(descriptor: descriptor),
+              let commands = Graphics.shared.queue.makeCommandBuffer() else { return nil }
+        pass.colorAttachments[0].texture = texture
+        pass.colorAttachments[0].loadAction = .dontCare
+        pass.colorAttachments[0].storeAction = .store
+        guard let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { return nil }
+        let size = CGSize(width: width, height: height)
+        encoder.setRenderPipelineState(desktopPipeline)
+        drawQuad(
+            Quad(CGRect(origin: .zero, size: size), in: size, texelsPerPixel: CGFloat(desktop.width) / size.width),
+            desktop.texture, encoder
+        )
+        encoder.endEncoding()
+        let isComplete = await withCheckedContinuation { continuation in
+            commands.addCompletedHandler { continuation.resume(returning: $0.status == .completed) }
+            commands.commit()
+        }
+        guard isComplete else { return nil }
+
+        let bytesPerRow = width * 4
+        var bytes = Data(count: bytesPerRow * height)
+        bytes.withUnsafeMutableBytes {
+            texture.getBytes(
+                $0.baseAddress!, bytesPerRow: bytesPerRow, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0
+            )
+        }
+        guard let provider = CGDataProvider(data: bytes as CFData),
+              let colorSpace = CGColorSpace(name: CGColorSpace.displayP3) else { return nil }
+        return CGImage(
+            width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: bytesPerRow,
+            space: colorSpace,
+            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue)
+                .union(.byteOrder32Little),
+            provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent
+        )
     }
 
     private func drawQuad(_ quad: Quad, _ texture: any MTLTexture, _ encoder: any MTLRenderCommandEncoder) {

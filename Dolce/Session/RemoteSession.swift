@@ -7,6 +7,8 @@ final class RemoteSession: Identifiable {
         case connecting
         case connected
         case failed(String)
+
+        var isConnecting: Bool { if case .connecting = self { true } else { false } }
     }
 
     private static let maximumBusyRetries = 8
@@ -16,15 +18,14 @@ final class RemoteSession: Identifiable {
     private(set) var phase = Phase.connecting
     private(set) var stickyModifiers: Set<ModifierKey> = []
     var isKeyboardVisible = false { didSet { display?.keyboardVisibilityChanged() } }
-    var pointerMode: PointerMode {
-        didSet { UserDefaults.standard.set(pointerMode.rawValue, forKey: "pointerMode") }
+    var showsControls = false
+    var usesFullTrackpad: Bool {
+        didSet { UserDefaults.standard.set(usesFullTrackpad, forKey: "usesFullTrackpad") }
     }
-    var usesWideColor: Bool {
-        didSet {
-            UserDefaults.standard.set(!usesWideColor, forKey: "usesStandardColor")
-            display?.colorSpaceChanged()
-        }
-    }
+    private(set) var usesHighPerformance: Bool
+    /// The black area below the picture, until the person uses it for the first time.
+    private(set) var trackpadHintArea: CGRect?
+    var isStandardFallback: Bool { mac.usesHighPerformance && !usesHighPerformance }
 
     @ObservationIgnored weak var display: RemoteDisplayView?
     @ObservationIgnored private(set) var desktop: (any Desktop)?
@@ -32,6 +33,8 @@ final class RemoteSession: Identifiable {
     @ObservationIgnored private(set) var pointer = CGPoint.zero
     @ObservationIgnored private(set) var buttons: PointerButtons = []
     @ObservationIgnored private let password: String
+    @ObservationIgnored private let pictures: MacPictures
+    @ObservationIgnored private var knowsTrackpad: Bool
     @ObservationIgnored private var client: (any RemoteClient)?
     @ObservationIgnored private var events: Task<Void, Never>?
     @ObservationIgnored private var hasStarted = false
@@ -42,13 +45,13 @@ final class RemoteSession: Identifiable {
     @ObservationIgnored private var isSuspended = false
     @ObservationIgnored private var busyRetries = 0
 
-    init(mac: SavedMac, password: String) {
+    init(mac: SavedMac, password: String, pictures: MacPictures) {
         self.mac = mac
         self.password = password
-        let defaults = UserDefaults.standard
-        pointerMode = defaults.string(forKey: "pointerMode").flatMap(PointerMode.init)
-            ?? (UIDevice.current.userInterfaceIdiom == .pad ? .touch : .trackpad)
-        usesWideColor = !defaults.bool(forKey: "usesStandardColor")
+        self.pictures = pictures
+        usesHighPerformance = mac.usesHighPerformance
+        usesFullTrackpad = UserDefaults.standard.bool(forKey: "usesFullTrackpad")
+        knowsTrackpad = UserDefaults.standard.bool(forKey: "knowsTrackpad")
     }
 
     func start() {
@@ -65,11 +68,12 @@ final class RemoteSession: Identifiable {
         let credentials = Credentials(username: mac.username, password: password)
         let (stream, continuation) = AsyncStream.makeStream(of: RFBEvent.self)
         let onEvent: @Sendable (RFBEvent) -> Void = { continuation.yield($0) }
-        let windowPixels = window.bounds.size.applying(CGAffineTransform(scaleX: screen.nativeScale, y: screen.nativeScale))
-        let client: any RemoteClient = if mac.usesHighPerformance {
+        let picturePixels = SessionLayout.landscapePicture(in: window.bounds.size, insets: window.safeAreaInsets)
+            .applying(CGAffineTransform(scaleX: screen.nativeScale, y: screen.nativeScale))
+        let client: any RemoteClient = if usesHighPerformance {
             HighPerformanceClient(
                 endpoint: mac.address.endpoint, credentials: credentials,
-                display: VirtualDisplay(fitting: windowPixels),
+                display: VirtualDisplay(fitting: picturePixels),
                 refreshRate: max(60, screen.maximumFramesPerSecond), onEvent: onEvent
             )
         } else {
@@ -101,6 +105,26 @@ final class RemoteSession: Identifiable {
         guard isSuspended else { return }
         isSuspended = false
         connect()
+    }
+
+    func savePicture() {
+        guard let desktop, let display else { return }
+        Task { [pictures, id = mac.id] in
+            guard let picture = await display.picture(of: desktop) else { return }
+            await pictures.save(picture, for: id)
+        }
+    }
+
+    func showTrackpadHint(in area: CGRect?) {
+        let shown = knowsTrackpad ? nil : area
+        if shown != trackpadHintArea { trackpadHintArea = shown }
+    }
+
+    func trackpadUsed() {
+        guard !knowsTrackpad else { return }
+        knowsTrackpad = true
+        UserDefaults.standard.set(true, forKey: "knowsTrackpad")
+        trackpadHintArea = nil
     }
 
     private func retryWhenFree() {
@@ -140,6 +164,11 @@ final class RemoteSession: Identifiable {
             busyRetries += 1
             disconnect()
             retryWhenFree()
+        case .ended(let error as RFBError)
+            where phase.isConnecting && usesHighPerformance && error.isHighPerformanceUnavailable:
+            busyRetries = 0
+            usesHighPerformance = false
+            connect()
         case .ended(let error):
             busyRetries = 0
             disconnect()
