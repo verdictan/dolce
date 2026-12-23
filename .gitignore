@@ -5,9 +5,6 @@ xcuserdata/
 Config/Local.xcconfig
 .spannercg/
 spannercg.json
-AppStore/France/Attestation-ANSSI-36296761.pdf
-AppStore/France/Brochure-commerciale.pdf
-AppStore/France/Brochure-technique.pdf
-AppStore/France/Declaration.md
+AppStore/
 Dolce.xcodeproj/xcshareddata/xcodecloud/manifest.json
 .history
