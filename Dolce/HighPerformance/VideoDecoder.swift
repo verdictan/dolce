@@ -14,9 +14,11 @@ final class VideoDecoder {
         let sets = picture.parameterSets
         if sets.count == CodedPicture.ParameterSet.allCases.count, sets != parameterSets { try open(sets) }
         guard let session, let format, let sample = Self.sample(picture, format) else { return completion(nil) }
+        let interval = Profiling.signposter.beginInterval("Decode")
         let status = VTDecompressionSessionDecodeFrame(
             session, sampleBuffer: sample, flags: ._EnableAsynchronousDecompression, infoFlagsOut: nil
         ) { status, _, image, _, _ in
+            Profiling.signposter.endInterval("Decode", interval)
             completion(status == noErr ? image : nil)
         }
         if status != noErr { completion(nil) }

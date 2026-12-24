@@ -179,7 +179,7 @@ final class MediaReceiver: @unchecked Sendable {
             repairIfNeeded(at: time)
         case .picture(let picture):
             if picture.isKeyFrame { lastRepairRequest = time }
-            try show(picture)
+            try show(picture, arrival: time)
         }
     }
 
@@ -188,14 +188,14 @@ final class MediaReceiver: @unchecked Sendable {
         hasVideoSignal = true
     }
 
-    private func show(_ picture: CodedPicture) throws {
+    private func show(_ picture: CodedPicture, arrival: Double) throws {
         guard let composer else { return }
         sendVideoControl(ReceiverReport.acknowledge(picture.order, from: video.source))
         guard isShowing, GraphicsAccess.isAllowed else { return }
         let (strip, timestamp, codedSize) = (picture.strip, picture.timestamp, picture.codedSize)
         try decoder.decode(picture) { [weak self] image in
             if let image {
-                composer.add(image, strip: strip, timestamp: timestamp, codedSize: codedSize)
+                composer.add(image, strip: strip, timestamp: timestamp, codedSize: codedSize, arrival: arrival)
             } else {
                 self?.lock.withLock { self?.hasDecodeFailure = true }
             }

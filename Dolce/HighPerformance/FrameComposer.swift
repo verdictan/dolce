@@ -1,5 +1,6 @@
 import CoreVideo
 import Foundation
+import os
 
 /// Shows the strips of one frame together. A frame has only the changed strips, and the Mac does not send their quantity.
 final class FrameComposer: @unchecked Sendable {
@@ -18,6 +19,8 @@ final class FrameComposer: @unchecked Sendable {
     private var pending: [Int: CVPixelBuffer] = [:]
     private var pendingTimestamp: UInt32 = 0
     private var pendingCodedSize = 0
+    private var pendingArrival = 0.0
+    private var interval: OSSignpostIntervalState?
     private var addedStrips = 0
     private var neverShown = Set(0..<StripStream.stripCount)
 
@@ -31,11 +34,14 @@ final class FrameComposer: @unchecked Sendable {
         self.onFrame = onFrame
     }
 
-    func add(_ buffer: CVPixelBuffer, strip: Int, timestamp: UInt32, codedSize: Int) {
+    /// `arrival` is the time when the last packet of the strip arrived.
+    func add(_ buffer: CVPixelBuffer, strip: Int, timestamp: UInt32, codedSize: Int, arrival: Double) {
         let image = Image(buffer: buffer)
         queue.async { [self] in
             if !pending.isEmpty, timestamp != pendingTimestamp { show() }
+            if pending.isEmpty { interval = Profiling.signposter.beginInterval("Compose") }
             pendingTimestamp = timestamp
+            pendingArrival = max(pendingArrival, arrival)
             pending[strip] = image.buffer
             pendingCodedSize += codedSize
             if pending.count == StripStream.stripCount { return show() }
@@ -49,7 +55,9 @@ final class FrameComposer: @unchecked Sendable {
     }
 
     private func show() {
-        defer { (pending, pendingCodedSize) = ([:], 0) }
+        defer { (pending, pendingCodedSize, pendingArrival) = ([:], 0, 0) }
+        if let interval { Profiling.signposter.endInterval("Compose", interval) }
+        surface.arrival = pendingArrival
         guard surface.show(pending) else { return }
         neverShown.subtract(pending.keys)
         if neverShown.isEmpty { onFrame(surface) }

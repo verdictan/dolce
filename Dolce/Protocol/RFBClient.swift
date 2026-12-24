@@ -117,6 +117,8 @@ final class RFBClient: RemoteClient, @unchecked Sendable {
     }
 
     private func handleUpdate(_ store: inout FrameStore) throws {
+        let interval = Profiling.signposter.beginInterval("Update")
+        defer { Profiling.signposter.endInterval("Update", interval) }
         _ = try stream.readUInt8()
         let rectangleCount = try stream.readUInt16()
         for _ in 0..<rectangleCount {
@@ -154,6 +156,7 @@ final class RFBClient: RemoteClient, @unchecked Sendable {
                 startUpdates(of: store)
             }
         }
+        store.arrival = Profiling.uptime
         guard store.presentChanges() else { return }
         if case .desktopReplaced = eventForFirstFrame, pixelsBeforeReplacement > 0 { return }
         if let event = eventForFirstFrame {

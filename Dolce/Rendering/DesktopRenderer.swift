@@ -23,6 +23,9 @@ final class DesktopRenderer {
     private let cursorPipeline: any MTLRenderPipelineState
     private var cursorTexture: (any MTLTexture)?
     private var cursorShape = DesktopRenderer.arrow
+    private var measuredArrival = 0.0
+    /// Gets the time from the arrival of a picture to its appearance on the screen. It runs on a thread of Metal.
+    var onPresented: (@Sendable (Double) -> Void)?
 
     init() {
         let library = Graphics.shared.device.makeDefaultLibrary()!
@@ -61,6 +64,8 @@ final class DesktopRenderer {
     }
 
     func draw(_ desktop: any Desktop, viewport: Viewport, pointer: CGPoint, on layer: CAMetalLayer) -> Bool {
+        let interval = Profiling.signposter.beginInterval("Draw")
+        defer { Profiling.signposter.endInterval("Draw", interval) }
         guard let drawable = layer.nextDrawable(), let commands = Graphics.shared.queue.makeCommandBuffer() else {
             return false
         }
@@ -100,6 +105,16 @@ final class DesktopRenderer {
             drawQuad(Quad(rectangle, in: screen, texelsPerPixel: 1 / scale), cursorTexture, encoder)
         }
         encoder.endEncoding()
+        // The simulator does not report the time of a picture on the screen.
+        #if !targetEnvironment(simulator)
+        let arrival = desktop.arrival
+        if arrival > measuredArrival, let onPresented {
+            measuredArrival = arrival
+            drawable.addPresentedHandler { drawable in
+                if drawable.presentedTime > 0 { onPresented(drawable.presentedTime - arrival) }
+            }
+        }
+        #endif
         commands.present(drawable)
         commands.commit()
         return true

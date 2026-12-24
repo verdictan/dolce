@@ -52,6 +52,9 @@ final class RemoteDisplayView: UIView, UIKeyInput {
         addInteraction(UIPointerInteraction(delegate: self))
         addInteraction(UIPencilInteraction(delegate: self))
         session.display = self
+        renderer.onPresented = { [weak session] delay in
+            Task { @MainActor in session?.measurements.pictureShown(after: delay) }
+        }
         if let shape = session.cursorShape { renderer.setCursor(shape) }
         desktopChanged()
         registerForTraitChanges([UITraitDisplayScale.self]) { (view: RemoteDisplayView, _) in view.setNeedsLayout() }
@@ -215,14 +218,19 @@ final class RemoteDisplayView: UIView, UIKeyInput {
 
     @objc private func renderIfNeeded() {
         continueMotion()
-        guard needsRender, let desktop = session.desktop, bounds.width > 0 else {
+        if !needsRender || !render() {
             idleFrames += 1
             if idleFrames > Self.idleFramesBeforePause { displayLink?.isPaused = true }
-            return
         }
+    }
+
+    /// The result is false if there is no picture or no area for it.
+    private func render() -> Bool {
+        guard let desktop = session.desktop, bounds.width > 0 else { return false }
         updateTrackpadHint()
         updateDetail()
         needsRender = !renderer.draw(desktop, viewport: viewport, pointer: session.pointer, on: metalLayer)
+        return true
     }
 
     // MARK: Touch

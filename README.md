@@ -37,7 +37,7 @@ Tap the small gray handle, or swipe it, to show the keyboard, shortcuts and **Di
 
 To see these gestures in the app, tap **?** on the first screen.
 
-To see how well a session works, open **Shortcuts > Connection Details**. It shows the mode, the network, the time to the first picture, the frames per second and, in High Performance mode, the video rate and the lost packets.
+To see how well a session works, open **Shortcuts > Connection Details**. It shows the mode, the network, the time to the first picture, the frames per second, the picture delay and, in High Performance mode, the video rate and the lost packets.
 
 On an iPad, Apple Pencil draws and drags on the picture as soon as it touches the screen, and Dolce ignores your hand while you draw. If your iPad supports hover, the pointer follows the tip above the screen. To right-click, squeeze Apple Pencil Pro. For a Pencil with double tap, turn on **Shortcuts > Double-Tap Pencil to Right-Click**. Dolce obeys the Apple Pencil settings of iPadOS that turn off these actions. It does not send pressure, tilt or barrel roll to the Mac.
 
@@ -105,6 +105,33 @@ You need Xcode 27.
 If Xcode cannot sign the app, add `PRODUCT_BUNDLE_IDENTIFIER = your.bundle.id` to the same file. Use your own ID.
 
 To run the unit tests, select an iPhone simulator and press Command-U.
+
+## Measure the performance
+
+**In the app:** in a session, select **Shortcuts > Connection Details**. **Picture delay** is the time from the arrival of a picture to its appearance on the screen. It shows only on a device, not in the simulator.
+
+**With Instruments:** Dolce marks each stage of a picture with a signpost. Connect your device, start a session, and record:
+
+```
+xcrun xctrace record --template 'Time Profiler' --device 'YOUR DEVICE NAME' --attach Dolce --time-limit 30s
+```
+
+Open the `.trace` file. The **Points of Interest** track shows these intervals:
+
+| Interval | Stage |
+| --- | --- |
+| Decode | VideoToolbox decodes one strip |
+| Compose | Dolce waits for the other strips of the frame |
+| Convert | The GPU converts the strips to RGB |
+| Update | Dolce reads and decodes one update in Standard mode |
+| Draw | Dolce draws the picture and the pointer |
+| Presented | The picture is on the screen, with the picture delay |
+
+**With benchmarks:** these tests measure the video path without a Mac. Use the Release configuration.
+
+```
+xcodebuild test -project Dolce.xcodeproj -scheme Dolce -configuration Release ENABLE_TESTABILITY=YES -destination 'platform=iOS Simulator,name=iPhone 17' -only-testing:DolceTests/Benchmarks | grep -E 'BENCHMARK|average'
+```
 
 ## Release a version
 

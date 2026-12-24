@@ -15,6 +15,9 @@ struct ConnectionDetails: View {
                     row("Time to first picture", "\(seconds.formatted(.number.precision(.fractionLength(1)))) s")
                 }
                 row("Frames per second", measurements.framesPerSecond.formatted(.number.precision(.fractionLength(0))))
+                if let delay = measurements.pictureDelay {
+                    row("Picture delay", "\((delay * 1000).formatted(.number.precision(.fractionLength(1)))) ms")
+                }
                 row("Reconnections", "\(measurements.reconnections)")
             }
             if let video = measurements.video {
@@ -31,7 +34,7 @@ struct ConnectionDetails: View {
         .contentMargins(.top, 8, for: .scrollContent)
         .task {
             while !Task.isCancelled {
-                measurements.updateFrameRate(at: session.timing.now())
+                measurements.update(at: session.timing.now())
                 try? await Task.sleep(for: .seconds(1))
             }
         }

@@ -1,5 +1,6 @@
 import CoreVideo
 import Metal
+import Synchronization
 
 /// The newest video picture as an RGB texture.
 final class VideoSurface: Desktop, @unchecked Sendable {
@@ -7,6 +8,12 @@ final class VideoSurface: Desktop, @unchecked Sendable {
     let texture: any MTLTexture
     private let pipeline: any MTLRenderPipelineState
     private let textureCache: CVMetalTextureCache
+    private let newestArrival = Mutex(0.0)
+
+    var arrival: Double {
+        get { newestArrival.withLock { $0 } }
+        set { newestArrival.withLock { $0 = newValue } }
+    }
 
     var width: Int { size.width }
     var height: Int { size.height }
@@ -64,6 +71,7 @@ final class VideoSurface: Desktop, @unchecked Sendable {
         pass.colorAttachments[0].storeAction = .store
         guard let commands = Graphics.shared.queue.makeCommandBuffer(),
               let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { return false }
+        let interval = Profiling.signposter.beginInterval("Convert")
         encoder.setRenderPipelineState(pipeline)
         let drawing = Drawing(textureCache)
         for (strip, image) in strips {
@@ -81,7 +89,10 @@ final class VideoSurface: Desktop, @unchecked Sendable {
         }
         encoder.endEncoding()
         let isComplete = drawing.planes.count == strips.count
-        commands.addCompletedHandler { _ in withExtendedLifetime(drawing) {} }
+        commands.addCompletedHandler { _ in
+            Profiling.signposter.endInterval("Convert", interval)
+            withExtendedLifetime(drawing) {}
+        }
         commands.commit()
         return isComplete
     }

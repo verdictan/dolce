@@ -57,7 +57,7 @@ final class FrameComposerTests: XCTestCase {
     private func add(_ strips: some Sequence<Int>, timestamp: UInt32, codedSize: Int = 1, brightness: UInt8 = 255) {
         for strip in strips {
             let image = makePixelBuffer(width: 8, height: 2, brightness: brightness)
-            composer.add(image, strip: strip, timestamp: timestamp, codedSize: codedSize)
+            composer.add(image, strip: strip, timestamp: timestamp, codedSize: codedSize, arrival: 0)
         }
         composer.queue.sync {}
     }
@@ -100,7 +100,7 @@ final class FrameComposerTests: XCTestCase {
 
     func testAnImageOfTheWrongSizeDoesNotShow() {
         for strip in 0..<4 {
-            composer.add(makePixelBuffer(width: 4, height: 2, brightness: 0), strip: strip, timestamp: 1, codedSize: 1)
+            composer.add(makePixelBuffer(width: 4, height: 2, brightness: 0), strip: strip, timestamp: 1, codedSize: 1, arrival: 0)
         }
         composer.queue.sync {}
         XCTAssertEqual(frames.count, 0)
@@ -109,7 +109,7 @@ final class FrameComposerTests: XCTestCase {
     func testDefaultSchedule() throws {
         let composer = FrameComposer(surface: surface, onFrame: frames.post)
         for strip in 0..<4 {
-            composer.add(makePixelBuffer(width: 8, height: 2, brightness: 9), strip: strip, timestamp: UInt32(strip), codedSize: 1)
+            composer.add(makePixelBuffer(width: 8, height: 2, brightness: 9), strip: strip, timestamp: UInt32(strip), codedSize: 1, arrival: 0)
         }
         XCTAssertTrue(try frames.next() === surface)
     }

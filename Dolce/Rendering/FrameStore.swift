@@ -1,4 +1,5 @@
 import Metal
+import Synchronization
 
 /// The protocol thread writes `pixels`. The screen shows `texture`, which changes only when an update is complete.
 final class FrameStore: Desktop, @unchecked Sendable {
@@ -12,6 +13,12 @@ final class FrameStore: Desktop, @unchecked Sendable {
     let texture: any MTLTexture
     private let buffer: any MTLBuffer
     private var changes: [PixelRectangle] = []
+    private let newestArrival = Mutex(0.0)
+
+    var arrival: Double {
+        get { newestArrival.withLock { $0 } }
+        set { newestArrival.withLock { $0 = newValue } }
+    }
 
     var bounds: PixelRectangle { PixelRectangle(x: 0, y: 0, width: columns, height: rows) }
 
