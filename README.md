@@ -137,10 +137,15 @@ xcodebuild test -project Dolce.xcodeproj -scheme Dolce -configuration Release EN
 
 Each push to `main` makes a build in Xcode Cloud and sends it to TestFlight. A version tag sends that build to App Review.
 
-1. Set `MARKETING_VERSION` in the Xcode project to the new version, for example `1.1`.
-2. In `ci_scripts/WhatsNew.txt`, write the version on the first line and the changes below it.
-3. Push to `main` and test the build in TestFlight.
-4. Push the tag `v1.1` on the same commit.
+Apple accepts no build with the number of an approved version. Thus, each build compares `MARKETING_VERSION` with the approved versions in App Store Connect. If the number is not higher, the build uses the subsequent number: after the approval of `1.1`, the builds have version `1.2`. The number in the repository does not change.
+
+1. In `ci_scripts/WhatsNew.txt`, write the version of the TestFlight build on the first line and the changes below it.
+2. Push to `main` and test the build in TestFlight.
+3. Push the tag of that version, for example `v1.2`, on the same commit.
+
+To use a different number, for example `2.0`, set `MARKETING_VERSION` in the Xcode project.
+
+The two Xcode Cloud workflows, for `main` and for the tags, must have the environment variables `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_PRIVATE_KEY`.
 
 ## Credits
 

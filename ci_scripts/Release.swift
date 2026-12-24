@@ -85,6 +85,24 @@ func setting(_ name: String) throws -> String {
     return value
 }
 
+let editableStates = ["PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"]
+let statesBeforeApproval = editableStates + [
+    "READY_FOR_REVIEW", "WAITING_FOR_REVIEW", "IN_REVIEW", "WAITING_FOR_EXPORT_COMPLIANCE",
+]
+
+struct VersionNumber: Comparable, CustomStringConvertible {
+    let parts: [Int]
+
+    init(_ text: some StringProtocol) { parts = text.split(separator: ".").map { Int($0) ?? 0 } }
+
+    var description: String { parts.map(String.init).joined(separator: ".") }
+    var subsequent: String { "\(parts.first ?? 1).\(parts.dropFirst().first.map { $0 + 1 } ?? 1)" }
+
+    static func < (left: VersionNumber, right: VersionNumber) -> Bool {
+        left.parts.lexicographicallyPrecedes(right.parts)
+    }
+}
+
 func related(_ type: String, _ id: String) -> JSON {
     ["data": ["type": type, "id": id]]
 }
@@ -127,9 +145,6 @@ func versionToSubmit(_ number: String, among versions: [JSON], app: String, api:
             "relationships": ["app": related("apps", app)],
         ]).one
     }
-    let editableStates = [
-        "PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY",
-    ]
     guard editableStates.contains(version.text("appVersionState")) else {
         throw ReleaseError("Version \(number) is \(version.text("appVersionState")). Set a new version number.")
     }
@@ -215,8 +230,39 @@ func release() async throws {
     print("Version \(number), build \(build.text("version")), is in App Review.")
 }
 
+/// Apple accepts no build with the number of an approved version, or with a lower number.
+func setVersionAboveApprovedVersions() async throws {
+    let api = try AppStoreConnect()
+    let app = try await api.send("GET", "ciProducts/\(try setting("CI_PRODUCT_ID"))/app").one.id
+    let approved = try await api.send(
+        "GET", "apps/\(app)/appStoreVersions", query: ["filter[platform]": "IOS", "limit": "200"]
+    ).list
+        .filter { !statesBeforeApproval.contains($0.text("appVersionState")) }
+        .map { VersionNumber($0.text("versionString")) }
+        .max()
+
+    let project = URL(filePath: try setting("CI_PRIMARY_REPOSITORY_PATH"))
+        .appending(path: "Dolce.xcodeproj/project.pbxproj")
+    var settings = try String(contentsOf: project, encoding: .utf8)
+    let versionSetting = #/MARKETING_VERSION = ([0-9.]+);/#
+    guard let current = settings.firstMatch(of: versionSetting).map({ VersionNumber($0.1) }) else {
+        throw ReleaseError("The Xcode project has no MARKETING_VERSION.")
+    }
+    guard let approved, current <= approved else {
+        print("Version \(current) is open for builds.")
+        return
+    }
+    settings.replace(versionSetting, with: "MARKETING_VERSION = \(approved.subsequent);")
+    try settings.write(to: project, atomically: true, encoding: .utf8)
+    print("Apple approved version \(approved). This build has version \(approved.subsequent).")
+}
+
 do {
-    try await release()
+    if ProcessInfo.processInfo.environment["CI_TAG"] == nil {
+        try await setVersionAboveApprovedVersions()
+    } else {
+        try await release()
+    }
 } catch {
     print("Release stopped: \(error)")
     exit(1)
