@@ -1,2 +1,6 @@
-1.0
-First version.
+1.1
+- Use Apple Pencil to point, click and scroll.
+- The pointer is sharp at each zoom level.
+- Connection Details shows the speed and the quality of your session.
+- The video adapts to the speed of your network.
+- Dolce connects again immediately when the network returns.
