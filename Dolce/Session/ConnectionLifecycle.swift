@@ -78,6 +78,10 @@ struct ConnectionLifecycle: Equatable {
     mutating func end(with error: any Error) -> Recovery {
         let failure = error as? RFBError
         if isSuspended { return .close }
+        if case RFBError.networkLost = error, phase == .connected {
+            wait = .network
+            return .reconnect
+        }
         if let failure, isWaitingForPicture, failure.isNetworkFailure { return .reconnect }
         if case RFBError.highPerformanceInUse = error, busyRetries < Self.maximumBusyRetries {
             busyRetries += 1

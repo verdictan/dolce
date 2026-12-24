@@ -3,7 +3,6 @@ import Foundation
 /// Measures the network delay of the video. The Mac uses these reports to set its bit rate.
 struct RateMonitor {
     private static let videoClock = 24_000.0
-    private static let bandwidthInKilobits: UInt32 = 60_000
     private static let name: UInt32 = 0x5243_544C
     private static let layout: UInt32 = 0x8500_0004
     private static let implausibleLag = 30.0
@@ -43,7 +42,7 @@ struct RateMonitor {
         delay = shortAverage - longAverage
     }
 
-    func report(from source: UInt32, at time: Double) -> Data? {
+    func report(from source: UInt32, at time: Double, availableKilobits: Double) -> Data? {
         guard origin != nil else { return nil }
         let heldMilliseconds = UInt32(min(max(time - latest.time, 0) * 1000, 65535))
         let clock = UInt32(truncatingIfNeeded: Int(time * 1024)) & 0xFFFF
@@ -53,7 +52,7 @@ struct RateMonitor {
             (latest.timestamp >> 8 & 0xFFFF) << 16,
             heldMilliseconds,
             clock << 16 | UInt32(min(delay * 8192, 65535)),
-            (receivedPackets & 0xFFF) << 16 | Self.bandwidthInKilobits,
+            (receivedPackets & 0xFFF) << 16 | UInt32(min(max(availableKilobits, 0), 65535)),
         ], from: source)
     }
 

@@ -20,6 +20,7 @@ struct ConnectionDetails: View {
             if let video = measurements.video {
                 Section("Video") {
                     row("Rate", "\(video.megabitsPerSecond.formatted(.number.precision(.fractionLength(1)))) Mbit/s")
+                    row("Rate limit", "\(video.rateLimitInMegabits.formatted(.number.precision(.fractionLength(1)))) Mbit/s")
                     row("Lost packets", "\(video.lossPercent.formatted(.number.precision(.fractionLength(1))))%")
                     row("Added network delay", "\((video.addedDelay * 1000).formatted(.number.precision(.fractionLength(0)))) ms")
                     row("Picture repairs", "\(measurements.pictureRepairs)")

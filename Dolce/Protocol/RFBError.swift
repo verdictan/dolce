@@ -4,6 +4,7 @@ enum RFBError: LocalizedError {
     case unreachable(String)
     case timedOut
     case disconnected
+    case networkLost
     case notScreenSharing
     case refused(String)
     case unsupportedLogin([UInt8])
@@ -26,7 +27,7 @@ enum RFBError: LocalizedError {
 
     var isNetworkFailure: Bool {
         switch self {
-        case .unreachable, .timedOut, .disconnected: true
+        case .unreachable, .timedOut, .disconnected, .networkLost: true
         default: false
         }
     }
@@ -36,6 +37,7 @@ enum RFBError: LocalizedError {
         case .unreachable(let reason): String(localized: "Cannot connect to the Mac. \(reason)")
         case .timedOut: String(localized: "The Mac did not answer. Make sure that the Mac is on, is not in sleep, and is on the same network.")
         case .disconnected: String(localized: "The Mac stopped the connection.")
+        case .networkLost: String(localized: "This device lost its network connection.")
         case .notScreenSharing: String(localized: "The device at this address does not have Screen Sharing.")
         case .refused(let reason): String(localized: "The Mac refused the connection. \(reason)")
         case .unsupportedLogin(let types): String(localized: "Dolce cannot use the login methods of this Mac (\(types.map(String.init).formatted(.list(type: .and)))).")

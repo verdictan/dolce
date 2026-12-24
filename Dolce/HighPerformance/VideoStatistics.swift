@@ -7,6 +7,8 @@ struct VideoStatistics: Sendable, Equatable {
     /// The delay that the network adds above its shortest delay, in seconds.
     var addedDelay = 0.0
     var seconds = 0.0
+    /// The rate that Dolce tells the Mac the network can carry.
+    var rateLimitInMegabits = 0.0
 
     var megabitsPerSecond: Double { seconds > 0 ? Double(receivedBytes) * 8 / 1_000_000 / seconds : 0 }
 

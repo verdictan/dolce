@@ -39,6 +39,7 @@ final class MediaReceiver: @unchecked Sendable {
     private var stream = StripStream()
     private var monitor = RateMonitor()
     private var meter = VideoMeter()
+    private var estimator = RateEstimator()
     private var lastRepairRequest = 0.0
     private var lastVideoSignal = 0.0
     private var hasVideoSignal = false
@@ -110,7 +111,7 @@ final class MediaReceiver: @unchecked Sendable {
             let time = now()
             if time >= nextRateReport {
                 nextRateReport = time + Self.rateReportInterval
-                if let report = monitor.report(from: video.source, at: time) { sendVideoControl(report) }
+                if let report = monitor.report(from: video.source, at: time, availableKilobits: estimator.kilobits) { sendVideoControl(report) }
             }
             if time >= nextAliveReport {
                 nextAliveReport = time + Self.aliveReportInterval
@@ -118,7 +119,9 @@ final class MediaReceiver: @unchecked Sendable {
                 soundSocket.send(soundControl.protect(ReceiverReport.alive(from: sound.source)))
             }
             if time - lastStatistics >= Self.statisticsInterval {
-                if let statistics = meter.take(addedDelay: monitor.delay, seconds: time - lastStatistics) {
+                if var statistics = meter.take(addedDelay: monitor.delay, seconds: time - lastStatistics) {
+                    estimator.update(with: statistics)
+                    statistics.rateLimitInMegabits = estimator.kilobits / 1000
                     onStatistics(statistics)
                 }
                 lastStatistics = time

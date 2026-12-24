@@ -102,15 +102,15 @@ final class RateMonitorTests: XCTestCase {
     }
 
     func testReport() throws {
-        XCTAssertNil(monitor.report(from: 9, at: 0))
+        XCTAssertNil(monitor.report(from: 9, at: 0, availableKilobits: RateEstimator.maximumKilobits))
         receive(timestamp: 0x0012_3400, at: 10)
         receive(timestamp: 0x0012_3400, at: 10)
-        let report = try XCTUnwrap(monitor.report(from: 9, at: 10.25))
+        let report = try XCTUnwrap(monitor.report(from: 9, at: 10.25, availableKilobits: RateEstimator.maximumKilobits))
         let clock = Int(10.25 * 1024)
         XCTAssertEqual(
             report, Data([0x80, 204, 0, 7]) + be32(9, 0x5243_544C, 0x8500_0004, 0x1234_0000, 250, clock << 16, 2 << 16 | 60_000)
         )
-        let heldLong = try XCTUnwrap(monitor.report(from: 9, at: 1000))
+        let heldLong = try XCTUnwrap(monitor.report(from: 9, at: 1000, availableKilobits: RateEstimator.maximumKilobits))
         XCTAssertEqual(heldLong[20..<24], be32(65_535))
     }
 

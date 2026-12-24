@@ -27,6 +27,8 @@ final class ByteStream: ByteReader, @unchecked Sendable {
     }
 
     private static let maximumReceive = 1 << 20
+    /// A change between two Wi-Fi access points can take the network away for a moment.
+    private static let networkLossDelay = 1.0
 
     private let connection: NWConnection
     private let queue = DispatchQueue(label: "dolce.network", qos: .userInteractive)
@@ -34,6 +36,8 @@ final class ByteStream: ByteReader, @unchecked Sendable {
     private var capacity = 1 << 21
     private var head = 0
     private var tail = 0
+    private var isViable = true
+    private var hasLostNetwork = false
 
     init(endpoint: NWEndpoint) {
         let tcp = NWProtocolTCP.Options()
@@ -57,6 +61,17 @@ final class ByteStream: ByteReader, @unchecked Sendable {
         let error = queue.sync { mailbox.error }
         queue.async { [connection] in connection.stateUpdateHandler = nil }
         if let failure = Self.failure(error, result) { throw failure }
+        connection.viabilityUpdateHandler = { [weak self] isViable in self?.viabilityChanged(to: isViable) }
+    }
+
+    private func viabilityChanged(to newValue: Bool) {
+        isViable = newValue
+        guard !newValue else { return }
+        queue.asyncAfter(deadline: .now() + Self.networkLossDelay) { [weak self] in
+            guard let self, !isViable else { return }
+            hasLostNetwork = true
+            connection.cancel()
+        }
     }
 
     static func failure(_ error: NWError?, _ result: DispatchTimeoutResult) -> RFBError? {
@@ -136,7 +151,9 @@ final class ByteStream: ByteReader, @unchecked Sendable {
             mailbox.ready.signal()
         }
         mailbox.ready.wait()
-        guard let data = mailbox.data, !data.isEmpty else { throw RFBError.disconnected }
+        guard let data = mailbox.data, !data.isEmpty else {
+            throw queue.sync { hasLostNetwork } ? RFBError.networkLost : RFBError.disconnected
+        }
         data.copyBytes(to: UnsafeMutableRawBufferPointer(start: storage + tail, count: data.count))
         tail += data.count
     }
