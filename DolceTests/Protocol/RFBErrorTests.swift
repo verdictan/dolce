@@ -26,10 +26,10 @@ final class RFBErrorTests: XCTestCase {
     }
 
     func testOnlySomeErrorsPermitStandardMode() {
-        for error in [RFBError.highPerformanceUnsupported, .videoRefused(1, 2), .videoUndecodable(3)] {
+        for error in [RFBError.highPerformanceUnsupported, .videoRefused(1, 2), .noVideo, .videoUndecodable(3)] {
             XCTAssertTrue(error.isHighPerformanceUnavailable)
         }
-        for error in [RFBError.highPerformanceInUse, .noVideo, .timedOut, .loginFailed("")] {
+        for error in [RFBError.highPerformanceInUse, .timedOut, .loginFailed("")] {
             XCTAssertFalse(error.isHighPerformanceUnavailable)
         }
     }

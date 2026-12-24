@@ -68,8 +68,38 @@ fragment float4 desktopFragment(Fragment in [[stage_in]], constant Quad &quad [[
     return float4(sampleCatmullRom(desktop, in.uv), 1);
 }
 
-fragment float4 cursorFragment(Fragment in [[stage_in]], texture2d<float> cursor [[texture(0)]]) {
-    return cursor.sample(linearSampler, in.uv);
+static float4 catmullRomWeights(float f) {
+    return float4(f * (-0.5 + f * (1.0 - 0.5 * f)), 1.0 + f * f * (-2.5 + 1.5 * f),
+                  f * (0.5 + f * (2.0 - 1.5 * f)), f * f * (-0.5 + 0.5 * f));
+}
+
+/// The Mac sends small pointer images. Thus, this function makes each edge one screen pixel wide.
+fragment float4 cursorFragment(Fragment in [[stage_in]], constant Quad &quad [[buffer(0)]],
+                               texture2d<float> cursor [[texture(0)]]) {
+    if (quad.texelsPerPixel >= 1.0) { return cursor.sample(linearSampler, in.uv); }
+    int2 last = int2(cursor.get_width(), cursor.get_height()) - 1;
+    float2 position = in.uv * float2(last + 1) - 0.5;
+    int2 texel = int2(floor(position));
+    float2 f = fract(position);
+    float4 columns = catmullRomWeights(f.x);
+    float4 rows = catmullRomWeights(f.y);
+    float4 color = 0, darkest = 1, brightest = 0;
+    float saturation = 0;
+    for (int y = 0; y < 4; y++) {
+        for (int x = 0; x < 4; x++) {
+            float4 value = cursor.read(uint2(clamp(texel + int2(x, y) - 1, int2(0), last)));
+            color += value * columns[x] * rows[y];
+            darkest = min(darkest, value);
+            brightest = max(brightest, value);
+            saturation = max(saturation, max3(value.r, value.g, value.b) - min3(value.r, value.g, value.b));
+        }
+    }
+    bool4 hasPureEnds = bool4(bool3(saturation < 0.1), true);
+    darkest = select(darkest, 0, hasPureEnds && darkest < 0.4);
+    brightest = select(brightest, 1, hasPureEnds && brightest > 0.6);
+    float4 range = max(brightest - darkest, 1.0 / 1024.0);
+    float4 sharp = darkest + range * saturate(((color - darkest) / range - 0.5) / quad.texelsPerPixel + 0.5);
+    return float4(min(sharp.rgb, sharp.a), sharp.a);
 }
 
 vertex float4 videoVertex(uint index [[vertex_id]]) {

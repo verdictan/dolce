@@ -6,7 +6,11 @@ struct NoMacsView: View {
 
     var body: some View {
         ContentUnavailableView {
-            Label("No Macs", systemImage: "macbook.slash")
+            Label {
+                Text("No Macs")
+            } icon: {
+                Image(systemName: "macbook.slash").symbolRenderingMode(.hierarchical).foregroundStyle(.tint)
+            }
         } description: {
             if isBlocked {
                 Text("Dolce needs access to your local network to find Macs.")

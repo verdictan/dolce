@@ -37,6 +37,10 @@ Tap the small gray handle, or swipe it, to show the keyboard, shortcuts and **Di
 
 To see these gestures in the app, tap **?** on the first screen.
 
+To see how well a session works, open **Shortcuts > Connection Details**. It shows the mode, the network, the time to the first picture, the frames per second and, in High Performance mode, the video rate and the lost packets.
+
+On an iPad, Apple Pencil draws and drags on the picture as soon as it touches the screen, and Dolce ignores your hand while you draw. If your iPad supports hover, the pointer follows the tip above the screen. To right-click, squeeze Apple Pencil Pro. For a Pencil with double tap, turn on **Shortcuts > Double-Tap Pencil to Right-Click**. Dolce obeys the Apple Pencil settings of iPadOS that turn off these actions. It does not send pressure, tilt or barrel roll to the Mac.
+
 You can also use a hardware keyboard, mouse or trackpad. If iPadOS keeps a keyboard shortcut for itself, such as Command-Space, use **Shortcuts**.
 
 ### Copy and paste
@@ -68,7 +72,7 @@ If the picture is slow, edit the Mac and select **High Performance**.
 
 If you go to a different app, Dolce keeps the connection for approximately 30 seconds. iOS does not let it stay longer. After that, Dolce connects again when you return.
 
-High Performance mode needs UDP ports 5900 and 5901 open on your network.
+High Performance mode needs UDP ports 5900 and 5901 open on your network. If the video does not arrive in 5 seconds, Dolce uses Standard mode. This occurs, for example, when two devices connect through the same VPN gateway. If you use a Tailscale subnet router, install Tailscale on the Mac and use the Tailscale address of the Mac in Dolce.
 
 ## Security
 

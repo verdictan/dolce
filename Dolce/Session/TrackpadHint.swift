@@ -12,6 +12,11 @@ struct TrackpadHint: View {
 
     private func hint(in area: CGRect) -> some View {
         VStack(spacing: 6) {
+            Image(systemName: "hand.point.up.left")
+                .font(.largeTitle.weight(.light))
+                .foregroundStyle(.gray)
+                .padding(.bottom, 10)
+                .accessibilityHidden(true)
             Text("Move the pointer from here.").foregroundStyle(.white.opacity(0.8))
             Text("Tap to click. Scroll with two fingers.").font(.subheadline).foregroundStyle(.gray)
         }

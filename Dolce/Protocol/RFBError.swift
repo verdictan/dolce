@@ -19,7 +19,7 @@ enum RFBError: LocalizedError {
 
     var isHighPerformanceUnavailable: Bool {
         switch self {
-        case .highPerformanceUnsupported, .videoRefused, .videoUndecodable: true
+        case .highPerformanceUnsupported, .videoRefused, .noVideo, .videoUndecodable: true
         default: false
         }
     }

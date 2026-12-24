@@ -78,6 +78,8 @@ final class ByteStream: ByteReader, @unchecked Sendable {
         return host
     }
 
+    var interface: NWInterface.InterfaceType? { connection.currentPath?.availableInterfaces.first?.type }
+
     func send(_ data: Data) { send(data) {} }
 
     func send(_ data: Data, onAccepted: @escaping @Sendable () -> Void) {

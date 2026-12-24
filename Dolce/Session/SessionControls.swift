@@ -40,11 +40,15 @@ struct SessionControls: View {
         VStack(spacing: 0) {
             if session.showsControls {
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: sizeClass == .regular ? 72 : 36) { actions(hasTrackpadSwitch: false) }
+                    HStack(spacing: sizeClass == .regular ? 44 : 24) { actions(hasTrackpadSwitch: false) }
+                        .labelStyle(.titleAndIcon)
+                    HStack(spacing: 24) { actions(hasTrackpadSwitch: false) }
                         .labelStyle(.titleOnly)
                     HStack(spacing: 36) { actions(hasTrackpadSwitch: false) }
                         .labelStyle(.iconOnly)
                 }
+                .padding(.horizontal, 22)
+                .glassEffect(.regular.tint(.black.opacity(0.55)), in: .capsule)
                 .transition(actionsTransition)
             }
             ControlsHandle(session: session, isVertical: false)

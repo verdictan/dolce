@@ -81,9 +81,11 @@ final class SessionViewTests: XCTestCase {
         XCTAssertEqual(fixture.client.take(), [key(0x61, true), key(0x61, false)])
         let count = fixture.allClients.count
         phase.value = .background
-        waitUntil { fixture.client.stops == 1 }
+        screen.layOut()
+        XCTAssertEqual(fixture.client.stops, 0)
         phase.value = .active
-        waitUntil { fixture.allClients.count == count + 1 }
+        waitUntil { fixture.client.messages.count == 2 }
+        XCTAssertEqual(fixture.allClients.count, count)
     }
 
     // MARK: Controls

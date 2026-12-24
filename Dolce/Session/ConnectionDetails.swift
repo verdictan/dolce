@@ -1,0 +1,57 @@
+import Network
+import SwiftUI
+
+struct ConnectionDetails: View {
+    let session: RemoteSession
+    private var measurements: SessionMeasurements { session.measurements }
+
+    var body: some View {
+        List {
+            Section {
+                row("Mode", session.usesHighPerformance ? "High Performance" : "Standard")
+                row("Network", network)
+                if let texture = session.desktop?.texture { row("Picture", "\(texture.width) × \(texture.height)") }
+                if let seconds = measurements.secondsToFirstPicture {
+                    row("Time to first picture", "\(seconds.formatted(.number.precision(.fractionLength(1)))) s")
+                }
+                row("Frames per second", measurements.framesPerSecond.formatted(.number.precision(.fractionLength(0))))
+                row("Reconnections", "\(measurements.reconnections)")
+            }
+            if let video = measurements.video {
+                Section("Video") {
+                    row("Rate", "\(video.megabitsPerSecond.formatted(.number.precision(.fractionLength(1)))) Mbit/s")
+                    row("Lost packets", "\(video.lossPercent.formatted(.number.precision(.fractionLength(1))))%")
+                    row("Added network delay", "\((video.addedDelay * 1000).formatted(.number.precision(.fractionLength(0)))) ms")
+                    row("Picture repairs", "\(measurements.pictureRepairs)")
+                }
+            }
+        }
+        .monospacedDigit()
+        .contentMargins(.top, 8, for: .scrollContent)
+        .task {
+            while !Task.isCancelled {
+                measurements.updateFrameRate(at: session.timing.now())
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
+    }
+
+    private var network: LocalizedStringKey {
+        switch measurements.interface {
+        case .wifi: "Wi-Fi"
+        case .cellular: "Mobile data"
+        case .wiredEthernet: "Ethernet"
+        case .loopback: "This device"
+        case .other: "VPN or other"
+        default: "Unknown"
+        }
+    }
+
+    private func row(_ title: LocalizedStringKey, _ value: LocalizedStringKey) -> some View {
+        LabeledContent(title) { Text(value) }
+    }
+
+    private func row(_ title: LocalizedStringKey, _ value: String) -> some View {
+        LabeledContent(title, value: value)
+    }
+}

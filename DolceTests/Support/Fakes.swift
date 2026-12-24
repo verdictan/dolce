@@ -18,6 +18,8 @@ final class FakeClient: RemoteClient, @unchecked Sendable {
     func setPictureScale(_ scale: Double) {}
     func sendPointer(x: Int, y: Int, buttons: PointerButtons) { send(ClientMessage.pointer(x: x, y: y, buttons: buttons)) }
 
+    var interface: NWInterface.InterfaceType? { nil }
+
     func take() -> [Data] {
         defer { messages = [] }
         return messages

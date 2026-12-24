@@ -1,4 +1,5 @@
 import Foundation
+import Network
 
 /// You can call each function from all threads.
 protocol RemoteClient: AnyObject, Sendable {
@@ -10,4 +11,5 @@ protocol RemoteClient: AnyObject, Sendable {
     /// The number of device pixels for each pixel of the Mac.
     func setPictureScale(_ scale: Double)
     func sendPointer(x: Int, y: Int, buttons: PointerButtons)
+    var interface: NWInterface.InterfaceType? { get }
 }

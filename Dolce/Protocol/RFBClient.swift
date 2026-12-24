@@ -15,6 +15,7 @@ final class RFBClient: RemoteClient, @unchecked Sendable {
     private let onEvent: @Sendable (RFBEvent) -> Void
     private let zrleInflater = Inflater()
     private let zlibInflater = Inflater()
+    private let pointerImages = PointerImageDecoder(desktopPixelsPerPixel: 1)
     private var eventForFirstFrame: RFBEvent?
     /// A new store is black until the Mac fills it.
     private var pixelsBeforeReplacement = 0
@@ -49,6 +50,8 @@ final class RFBClient: RemoteClient, @unchecked Sendable {
     }
 
     func stop() { stream.close() }
+
+    var interface: NWInterface.InterfaceType? { stream.interface }
 
     func send(_ message: Data) {
         if acceptsInput.withLock({ $0 }) { stream.send(message) }
@@ -126,6 +129,11 @@ final class RFBClient: RemoteClient, @unchecked Sendable {
             switch encoding {
             case .zrle, .zlib, .raw:
                 try decodePixels(encoding, rectangle: rectangle, into: store)
+            case .pointerImage:
+                let shape = try pointerImages.decode(
+                    from: stream, hotspot: (rectangle.x, rectangle.y), width: rectangle.width, height: rectangle.height
+                )
+                if let shape { onEvent(.cursorShape(shape)) }
             case .cursorShape:
                 try decodeCursor(rectangle)
             case .cursorPosition:

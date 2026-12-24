@@ -32,6 +32,13 @@ struct MacPageView: View {
                         Text("Dolce removes the address, the password and the picture from this device. The Mac does not change.")
                     }
                 name
+                Label(
+                    mac.usesHighPerformance ? "High Performance" : "Standard",
+                    systemImage: mac.usesHighPerformance ? "bolt.fill" : "display"
+                )
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.secondary)
+                .padding(.top, 6)
                 Button("Edit") { edit(mac) }
                     .foregroundStyle(.secondary)
                     .accessibilityLabel("Edit \(mac.name)")

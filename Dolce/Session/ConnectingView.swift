@@ -11,7 +11,12 @@ struct ConnectingView: View {
                 Text("Connecting to \(session.mac.name)")
             }
         } description: {
-            if session.usesHighPerformance { Text("The Mac screen goes blank until you disconnect.") }
+            switch session.lifecycle.wait {
+            case .busyMac: Text("The Mac closes its previous session. This takes a few seconds.")
+            case .network: Text("Waiting for the network.")
+            case .standardMode: Text("High Performance is not available. Dolce changes to Standard mode.")
+            case .mac: if session.usesHighPerformance { Text("The Mac screen goes blank until you disconnect.") }
+            }
         } actions: {
             Button("Cancel", role: .cancel, action: cancel).buttonStyle(.glass).controlSize(.large)
         }

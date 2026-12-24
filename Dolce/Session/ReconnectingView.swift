@@ -12,9 +12,14 @@ struct ReconnectingView: View {
             Color.black.opacity(showsMessage ? 0.4 : 0.001).ignoresSafeArea().accessibilityHidden(true)
             if showsMessage {
                 VStack(spacing: 16) {
-                    HStack(spacing: 12) {
-                        ProgressView()
-                        Text("Reconnecting to \(session.mac.name)").font(.headline)
+                    VStack(spacing: 6) {
+                        HStack(spacing: 12) {
+                            ProgressView()
+                            Text("Reconnecting to \(session.mac.name)").font(.headline)
+                        }
+                        if session.lifecycle.wait == .network {
+                            Text("Waiting for the network.").font(.subheadline).foregroundStyle(.secondary)
+                        }
                     }
                     .accessibilityElement(children: .combine)
                     Button("Cancel", role: .cancel, action: cancel).foregroundStyle(.white).frame(minWidth: 88, minHeight: 44)

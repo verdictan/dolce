@@ -166,7 +166,7 @@ final class HighPerformanceClientTests: XCTestCase {
             guard case .cursorShape(let shape) = try log.next() else { return XCTFail("No shape") }
             XCTAssertEqual([shape.width, shape.height, shape.hotspotX, shape.hotspotY], [2, 1, 1, 2])
             XCTAssertEqual(shape.desktopPixelsPerPixel, 2)
-            XCTAssertEqual(shape.premultipliedBGRA, [0xFF32_64C8, 0x800F_0A05])
+            XCTAssertEqual(shape.premultipliedBGRA, [0xFF32_64C8, 0x801E_140A])
         }
     }
 

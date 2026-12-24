@@ -26,8 +26,6 @@ final class HighPerformanceClient: RemoteClient, @unchecked Sendable {
     }
 
     private static let connectTimeout: TimeInterval = 15
-    private static let maximumPointerSide = 1024
-    private static let maximumPointerBytes = 8 << 20
     private static let displayConfigurationMessage = 0x1D
     private static let onePixel = PixelRectangle(x: 0, y: 0, width: 1, height: 1)
     private static let idlePushInterval: UInt32 = 1_000_000
@@ -57,7 +55,7 @@ final class HighPerformanceClient: RemoteClient, @unchecked Sendable {
     private var ports: (sound: UInt16, video: UInt16)?
     private var isOfferOpen = false
     private var lastOffer: (display: VirtualDisplay, time: ContinuousClock.Instant)?
-    private var pointerImages: [UInt32: CursorShape] = [:]
+    private let pointerImages = PointerImageDecoder(desktopPixelsPerPixel: CGFloat(VirtualDisplay.density))
     private var shownSurface: VideoSurface?
 
     init(
@@ -95,6 +93,8 @@ final class HighPerformanceClient: RemoteClient, @unchecked Sendable {
             return receiver
         }?.stop()
     }
+
+    var interface: NWInterface.InterfaceType? { stream.interface }
 
     func send(_ message: Data) { lock.withLock { records }?.send(message) }
 
@@ -207,7 +207,8 @@ final class HighPerformanceClient: RemoteClient, @unchecked Sendable {
             case .displayLayout:
                 try handleLayout(try DisplayLayout(try records.readBytes(Int(try records.readUInt16()))))
             case .pointerImage:
-                try decodePointer(records, hotspot: (x, y), size: (width, height))
+                let shape = try pointerImages.decode(from: records, hotspot: (x, y), width: width, height: height)
+                if let shape { onEvent(.cursorShape(shape)) }
             case .pointerPosition:
                 onEvent(.cursorPosition(x: x, y: y))
             case .vendorKeys, .keyboardSource:
@@ -228,32 +229,6 @@ final class HighPerformanceClient: RemoteClient, @unchecked Sendable {
             }
         }
         send(ClientMessage.updateRequest(Self.onePixel, onlyChanges: true))
-    }
-
-    private func decodePointer(_ records: RecordStream, hotspot: (Int, Int), size: (Int, Int)) throws {
-        let identifier = try records.readUInt32()
-        let length = Int(try records.readUInt32())
-        guard length <= Self.maximumPointerBytes else { throw RFBError.corruptData("pointer length \(length)") }
-        let compressed = try records.read(length)
-        if !compressed.isEmpty {
-            let (width, height) = size
-            guard width <= Self.maximumPointerSide, height <= Self.maximumPointerSide else {
-                throw RFBError.corruptData("pointer size")
-            }
-            let count = width * height
-            let planes = try Inflater.inflate(compressed, size: count * 5)
-            let pixels = (0..<count).map { index in
-                let alpha = UInt32(planes[count * 4 + index])
-                return (0..<3).reduce(alpha << 24) { pixel, channel in
-                    pixel | ((UInt32(planes[index * 4 + channel]) * alpha + 127) / 255) << (channel * 8)
-                }
-            }
-            pointerImages[identifier] = CursorShape(
-                width: width, height: height, hotspotX: hotspot.0, hotspotY: hotspot.1,
-                desktopPixelsPerPixel: CGFloat(VirtualDisplay.density), premultipliedBGRA: pixels
-            )
-        }
-        if let shape = pointerImages[identifier] { onEvent(.cursorShape(shape)) }
     }
 
     // MARK: Negotiation
@@ -323,6 +298,7 @@ final class HighPerformanceClient: RemoteClient, @unchecked Sendable {
         guard let host = stream.remoteHost else { throw RFBError.disconnected }
         let created = try MediaReceiver(
             host: host, soundPort: ports.sound, videoPort: ports.video, offer: offer, now: uptime,
+            onStatistics: { [onEvent] in onEvent(.videoStatistics($0)) },
             onPicture: { [weak self] in self?.pictureShown(on: $0) },
             onFailure: { [weak self] in self?.end($0) }
         )

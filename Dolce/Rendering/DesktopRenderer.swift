@@ -97,7 +97,7 @@ final class DesktopRenderer {
                 height: CGFloat(cursorShape.height) * scale
             )
             encoder.setRenderPipelineState(cursorPipeline)
-            drawQuad(Quad(rectangle, in: screen, texelsPerPixel: 1), cursorTexture, encoder)
+            drawQuad(Quad(rectangle, in: screen, texelsPerPixel: 1 / scale), cursorTexture, encoder)
         }
         encoder.endEncoding()
         commands.present(drawable)

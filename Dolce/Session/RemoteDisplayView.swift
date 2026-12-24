@@ -31,6 +31,7 @@ final class RemoteDisplayView: UIView, UIKeyInput {
     private var detail: (scale: CGFloat, request: Task<Void, Never>)?
     private var lastDragLocation = CGPoint.zero
     private var isDirectTouch = true
+    private var pencil: UITouch?
 
     private var metalLayer: CAMetalLayer { layer as! CAMetalLayer }
 
@@ -49,6 +50,7 @@ final class RemoteDisplayView: UIView, UIKeyInput {
         inputAssistantItem.trailingBarButtonGroups = []
         installGestures()
         addInteraction(UIPointerInteraction(delegate: self))
+        addInteraction(UIPencilInteraction(delegate: self))
         session.display = self
         if let shape = session.cursorShape { renderer.setCursor(shape) }
         desktopChanged()
@@ -286,10 +288,14 @@ final class RemoteDisplayView: UIView, UIKeyInput {
     }
 
     /// A touch on the picture is direct. A touch on the black area uses it as a trackpad.
-    private func beginTouch(at point: CGPoint) {
+    private func isDirect(at point: CGPoint) -> Bool {
         let isTrackpadOnly = session.usesFullTrackpad
             && window.map { SessionLayout.hasSideControls(in: $0.bounds.size) } == true
-        isDirectTouch = !isTrackpadOnly && viewport.visibleFrame.contains(pixels(point))
+        return !isTrackpadOnly && viewport.visibleFrame.contains(pixels(point))
+    }
+
+    private func beginTouch(at point: CGPoint) {
+        isDirectTouch = isDirect(at: point)
         if !isDirectTouch { session.trackpadUsed() }
     }
 
@@ -328,7 +334,7 @@ final class RemoteDisplayView: UIView, UIKeyInput {
         case (true, .changed):
             movePointer(toViewPoint: location)
         case (_, .ended), (_, .cancelled), (_, .failed):
-            session.setButtons([])
+            if pencil == nil { session.setButtons([]) }
         default:
             break
         }
@@ -351,7 +357,7 @@ final class RemoteDisplayView: UIView, UIKeyInput {
             session.click(.right)
             UIImpactFeedbackGenerator(style: .light, view: self).impactOccurred()
         case (_, .ended), (_, .cancelled), (_, .failed):
-            session.setButtons([])
+            if pencil == nil { session.setButtons([]) }
         default:
             break
         }
@@ -432,9 +438,53 @@ final class RemoteDisplayView: UIView, UIKeyInput {
     }
 
     @objc private func handleHover(_ recognizer: UIHoverGestureRecognizer) {
-        if recognizer.state == .began || recognizer.state == .changed {
-            movePointer(toViewPoint: recognizer.location(in: self))
+        guard recognizer.state == .began || recognizer.state == .changed else { return }
+        let location = recognizer.location(in: self)
+        let isPencil = recognizer.zOffset > 0
+        if !isPencil || isDirect(at: location) { movePointer(toViewPoint: location) }
+    }
+
+    // MARK: Apple Pencil
+
+    private func startsPencilStroke(_ touch: UITouch) -> Bool {
+        touch.type == .pencil && isDirect(at: touch.location(in: self))
+    }
+
+    private func beginPencilStroke(_ touches: Set<UITouch>) {
+        guard pencil == nil, let touch = touches.first(where: startsPencilStroke) else { return }
+        pencil = touch
+        cancelFingerGestures()
+        stopMotion()
+        isDirectTouch = true
+        movePointer(toViewPoint: touch.preciseLocation(in: self))
+        session.setButtons(.left)
+    }
+
+    private func continuePencilStroke(_ touches: Set<UITouch>, _ event: UIEvent?) {
+        guard let pencil, touches.contains(pencil) else { return }
+        for touch in event?.coalescedTouches(for: pencil) ?? [pencil] {
+            movePointer(toViewPoint: touch.preciseLocation(in: self))
         }
+    }
+
+    private func endPencilStroke(_ touches: Set<UITouch>) {
+        guard let pencil, touches.contains(pencil) else { return }
+        self.pencil = nil
+        session.setButtons([])
+    }
+
+    /// The hand can touch the screen before the Pencil does.
+    private func cancelFingerGestures() {
+        for recognizer in gestureRecognizers ?? [] where recognizer.delegate === self {
+            recognizer.isEnabled = false
+            recognizer.isEnabled = true
+        }
+    }
+
+    private func rightClick(_ pose: UIPencilHoverPose?) {
+        guard pencil == nil else { return }
+        if let pose, isDirect(at: pose.location) { movePointer(toViewPoint: pose.location) }
+        session.click(.right)
     }
 
     // MARK: Mouse and trackpad
@@ -456,11 +506,24 @@ final class RemoteDisplayView: UIView, UIKeyInput {
         if !isFirstResponder { becomeFirstResponder() }
         if session.showsControls { session.showsControls = false }
         followMouse(touches, event)
+        beginPencilStroke(touches)
     }
 
-    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) { followMouse(touches, event) }
-    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { followMouse(touches, event) }
-    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { followMouse(touches, event) }
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+        followMouse(touches, event)
+        continuePencilStroke(touches, event)
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        followMouse(touches, event)
+        continuePencilStroke(touches, event)
+        endPencilStroke(touches)
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+        followMouse(touches, event)
+        endPencilStroke(touches)
+    }
 
     // MARK: Hardware keyboard
 
@@ -576,6 +639,10 @@ private extension CGRect {
 }
 
 extension RemoteDisplayView: UIGestureRecognizerDelegate {
+    func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        pencil == nil && !startsPencilStroke(touch)
+    }
+
     func gestureRecognizer(
         _ first: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith second: UIGestureRecognizer
     ) -> Bool {
@@ -584,6 +651,19 @@ extension RemoteDisplayView: UIGestureRecognizerDelegate {
         }
         return first is UIPinchGestureRecognizer && isTwoFingerPan(second)
             || second is UIPinchGestureRecognizer && isTwoFingerPan(first)
+    }
+}
+
+extension RemoteDisplayView: UIPencilInteractionDelegate {
+    func pencilInteraction(_ interaction: UIPencilInteraction, didReceiveTap tap: UIPencilInteraction.Tap) {
+        guard session.rightClicksWithPencilTap, UIPencilInteraction.preferredTapAction != .ignore else { return }
+        rightClick(tap.hoverPose)
+    }
+
+    func pencilInteraction(_ interaction: UIPencilInteraction, didReceiveSqueeze squeeze: UIPencilInteraction.Squeeze) {
+        let action = UIPencilInteraction.preferredSqueezeAction
+        guard squeeze.phase == .ended, action != .ignore, action != .runSystemShortcut else { return }
+        rightClick(squeeze.hoverPose)
     }
 }
 

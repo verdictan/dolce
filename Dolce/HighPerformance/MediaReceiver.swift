@@ -10,8 +10,10 @@ final class MediaReceiver: @unchecked Sendable {
     private static let pollMilliseconds: Int32 = 10
     private static let rateReportInterval = 0.05
     private static let aliveReportInterval = 1.0
+    private static let statisticsInterval = 1.0
     private static let repairInterval = 0.15
     private static let maximumSilence = 10.0
+    private static let maximumStartDelay = 5.0
 
     private let videoSocket: MediaSocket
     private let soundSocket: MediaSocket
@@ -23,6 +25,7 @@ final class MediaReceiver: @unchecked Sendable {
     private let soundControl: ControlChannel
     private let player: SoundPlayer?
     private let now: @Sendable () -> Double
+    private let onStatistics: @Sendable (VideoStatistics) -> Void
     private let onPicture: @Sendable (VideoSurface) -> Void
     private let onFailure: @Sendable (any Error) -> Void
 
@@ -35,13 +38,16 @@ final class MediaReceiver: @unchecked Sendable {
     private var decoder = VideoDecoder()
     private var stream = StripStream()
     private var monitor = RateMonitor()
+    private var meter = VideoMeter()
     private var lastRepairRequest = 0.0
     private var lastVideoSignal = 0.0
+    private var hasVideoSignal = false
     private var isShowing = true
 
     init(
         host: NWEndpoint.Host, soundPort: UInt16, videoPort: UInt16, offer: MediaOffer,
         player: SoundPlayer? = SoundPlayer(), now: @escaping @Sendable () -> Double,
+        onStatistics: @escaping @Sendable (VideoStatistics) -> Void,
         onPicture: @escaping @Sendable (VideoSurface) -> Void, onFailure: @escaping @Sendable (any Error) -> Void
     ) throws {
         videoSocket = try MediaSocket(host: host, port: videoPort, receiveBuffer: Self.receiveBuffer)
@@ -54,6 +60,7 @@ final class MediaReceiver: @unchecked Sendable {
         soundControl = ControlChannel(sound)
         self.player = player
         self.now = now
+        self.onStatistics = onStatistics
         self.onPicture = onPicture
         self.onFailure = onFailure
     }
@@ -83,6 +90,7 @@ final class MediaReceiver: @unchecked Sendable {
         defer { packet.deallocate() }
         var (nextRateReport, nextAliveReport) = (0.0, 0.0)
         lastVideoSignal = now()
+        var lastStatistics = lastVideoSignal
 
         while let (newSurface, decodeFailed) = takeRequests() {
             if let newSurface { restart(on: newSurface) }
@@ -109,8 +117,15 @@ final class MediaReceiver: @unchecked Sendable {
                 sendVideoControl(ReceiverReport.alive(from: video.source))
                 soundSocket.send(soundControl.protect(ReceiverReport.alive(from: sound.source)))
             }
+            if time - lastStatistics >= Self.statisticsInterval {
+                if let statistics = meter.take(addedDelay: monitor.delay, seconds: time - lastStatistics) {
+                    onStatistics(statistics)
+                }
+                lastStatistics = time
+            }
             repairIfNeeded(at: time)
-            if time - lastVideoSignal > Self.maximumSilence { throw RFBError.noVideo }
+            let limit = hasVideoSignal ? Self.maximumSilence : Self.maximumStartDelay
+            if time - lastVideoSignal > limit { throw RFBError.noVideo }
         }
     }
 
@@ -126,6 +141,7 @@ final class MediaReceiver: @unchecked Sendable {
         composer = FrameComposer(surface: surface, onFrame: onPicture)
         decoder = VideoDecoder()
         stream = StripStream()
+        meter = VideoMeter()
         lastVideoSignal = now()
     }
 
@@ -144,12 +160,13 @@ final class MediaReceiver: @unchecked Sendable {
 
     private func handleVideo(_ bytes: UnsafeMutableRawBufferPointer) throws {
         if ControlChannel.isControl(UnsafeRawBufferPointer(bytes)) {
-            if videoControl.isAuthentic(UnsafeRawBufferPointer(bytes)) { lastVideoSignal = now() }
+            if videoControl.isAuthentic(UnsafeRawBufferPointer(bytes)) { videoArrived(at: now()) }
             return
         }
         guard let packet = videoDecryptor.decrypt(bytes), packet.payloadType == Self.videoPayload else { return }
         let time = now()
-        lastVideoSignal = time
+        videoArrived(at: time)
+        meter.received(packet, bytes: bytes.count)
         let result = stream.add(packet)
         if let source = stream.source { monitor.received(packet, of: source, at: time) }
         switch result {
@@ -161,6 +178,11 @@ final class MediaReceiver: @unchecked Sendable {
             if picture.isKeyFrame { lastRepairRequest = time }
             try show(picture)
         }
+    }
+
+    private func videoArrived(at time: Double) {
+        lastVideoSignal = time
+        hasVideoSignal = true
     }
 
     private func show(_ picture: CodedPicture) throws {
@@ -181,6 +203,7 @@ final class MediaReceiver: @unchecked Sendable {
         guard composer != nil, !stream.isIntact, let source = stream.source,
               time - lastRepairRequest >= Self.repairInterval else { return }
         lastRepairRequest = time
+        meter.keyFrameRequested()
         sendVideoControl(ReceiverReport.requestKeyFrame(of: source, from: video.source))
     }
 

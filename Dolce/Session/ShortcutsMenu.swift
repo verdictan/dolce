@@ -1,15 +1,23 @@
 import SwiftUI
 
 struct ShortcutsMenu: View {
-    let session: RemoteSession
+    @Bindable var session: RemoteSession
     @State var failure: String?
     @State private var showsGestures = false
+    @State private var showsDetails = false
 
     var body: some View {
         Menu {
             ShortcutsMenuItems(session: session, failure: $failure)
             Divider()
+            if UIDevice.current.userInterfaceIdiom == .pad {
+                Toggle(
+                    "Double-Tap Pencil to Right-Click", systemImage: "applepencil.tip",
+                    isOn: $session.rightClicksWithPencilTap
+                )
+            }
             Button("Touch Gestures", systemImage: "hand.draw") { showsGestures = true }
+            Button("Connection Details", systemImage: "gauge.with.dots.needle.50percent") { showsDetails = true }
         } label: {
             Label("Shortcuts", systemImage: "macwindow.on.rectangle")
         }
@@ -22,6 +30,17 @@ struct ShortcutsMenu: View {
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) { Button(role: .close) { showsGestures = false } }
+                    }
+            }
+            .presentationDetents([.medium, .large])
+        }
+        .sheet(isPresented: $showsDetails) {
+            NavigationStack {
+                ConnectionDetails(session: session)
+                    .navigationTitle("Connection Details")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) { Button(role: .close) { showsDetails = false } }
                     }
             }
             .presentationDetents([.medium, .large])

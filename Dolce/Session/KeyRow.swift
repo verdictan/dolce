@@ -3,7 +3,6 @@ import SwiftUI
 struct KeyRow: View {
     /// The width of a letter key on the smallest iPhone keyboard.
     private static let compactKeyWidth: CGFloat = 33
-    private static let fadeWidth: CGFloat = 24
     let session: RemoteSession
 
     var body: some View {
@@ -11,10 +10,9 @@ struct KeyRow: View {
             ViewThatFits(in: .horizontal) {
                 keys(width: 44, spacing: 4)
                 keys(width: Self.compactKeyWidth, spacing: 0)
-                ScrollView(.horizontal) { keys(width: 44, spacing: 4).padding(.trailing, Self.fadeWidth) }
+                ScrollView(.horizontal) { keys(width: 44, spacing: 4) }
                     .scrollIndicators(.hidden)
                     .fixedSize(horizontal: false, vertical: true)
-                    .mask { fade }
             }
             .frame(maxWidth: .infinity)
             SessionKey(title: "Hide Keyboard", symbolName: "keyboard.chevron.compact.down") {
@@ -23,13 +21,6 @@ struct KeyRow: View {
         }
         .padding(.horizontal, 8)
         .sensoryFeedback(.selection, trigger: session.stickyModifiers) { old, new in new.count > old.count }
-    }
-
-    private var fade: some View {
-        HStack(spacing: 0) {
-            Color.black
-            LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: Self.fadeWidth)
-        }
     }
 
     private func keys(width: CGFloat, spacing: CGFloat) -> some View {

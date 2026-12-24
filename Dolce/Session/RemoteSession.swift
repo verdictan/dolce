@@ -1,39 +1,40 @@
+import OSLog
 import SwiftUI
 
 @MainActor
 @Observable
 final class RemoteSession: Identifiable {
-    enum Phase: Equatable {
-        case connecting
-        case connected
-        /// The last picture stays on the screen.
-        case reconnecting
-        case failed(String)
-
-        var isConnecting: Bool { self == .connecting || self == .reconnecting }
-        var showsDesktop: Bool { self == .connected || self == .reconnecting }
-    }
-
     /// The Mac needs a moment to store the clipboard before it can paste.
     private static let pasteDelay: Duration = .milliseconds(200)
     /// The Mac does not tell when it has written the last file.
     private static let filePasteDelay: Duration = .milliseconds(500)
     private static let clipboardAnswerTimeout: Duration = .seconds(3)
-    private static let maximumBusyRetries = 8
-    private static let maximumReconnectRetries = 5
     private static let answerTimeout: Duration = .seconds(8)
     private static let localPointerPriority: Duration = .milliseconds(500)
+    private static let log = Logger(subsystem: "dolce", category: "session")
 
     let mac: SavedMac
     let files: FileExchange
-    private(set) var phase = Phase.connecting
+    let measurements = SessionMeasurements()
+    private(set) var lifecycle: ConnectionLifecycle {
+        didSet {
+            guard lifecycle.phase != oldValue.phase || lifecycle.wait != oldValue.wait else { return }
+            Self.log.info(
+                "State: \(String(describing: oldValue.phase), privacy: .public) to \(String(describing: self.lifecycle.phase), privacy: .public), waits for \(String(describing: self.lifecycle.wait), privacy: .public)"
+            )
+        }
+    }
+    var phase: ConnectionLifecycle.Phase { lifecycle.phase }
+    var usesHighPerformance: Bool { lifecycle.usesHighPerformance }
     private(set) var stickyModifiers: Set<ModifierKey> = []
     var isKeyboardVisible = false { didSet { display?.keyboardVisibilityChanged() } }
     var showsControls = false
     var usesFullTrackpad: Bool {
         didSet { defaults.set(usesFullTrackpad, forKey: "usesFullTrackpad") }
     }
-    private(set) var usesHighPerformance: Bool
+    var rightClicksWithPencilTap: Bool {
+        didSet { defaults.set(rightClicksWithPencilTap, forKey: "rightClicksWithPencilTap") }
+    }
     /// The black area below the picture, until the person uses it for the first time.
     private(set) var trackpadHintArea: CGRect?
     var lastPicture: UIImage? { pictures[mac.id] }
@@ -67,11 +68,6 @@ final class RemoteSession: Identifiable {
     @ObservationIgnored private var scrollRemainder = CGPoint.zero
     @ObservationIgnored private var lastLocalMove: ContinuousClock.Instant
     @ObservationIgnored private let backgroundTime = BackgroundTime()
-    @ObservationIgnored private var isSuspended = false
-    /// The connection can be lost while the app is in the background, and iOS does not always tell.
-    @ObservationIgnored private var isWaitingForPicture = false
-    @ObservationIgnored private var busyRetries = 0
-    @ObservationIgnored private var reconnectRetries = 0
 
     init(
         mac: SavedMac, password: String, pictures: MacPictures, defaults: UserDefaults = .standard,
@@ -87,8 +83,9 @@ final class RemoteSession: Identifiable {
         self.mac = mac
         self.password = password
         self.pictures = pictures
-        usesHighPerformance = mac.usesHighPerformance
+        lifecycle = ConnectionLifecycle(usesHighPerformance: mac.usesHighPerformance)
         usesFullTrackpad = defaults.bool(forKey: "usesFullTrackpad")
+        rightClicksWithPencilTap = defaults.bool(forKey: "rightClicksWithPencilTap")
         knowsTrackpad = defaults.bool(forKey: "knowsTrackpad")
         sharedClipboardVersion = defaults.object(forKey: "sharedClipboardVersion") as? Int
     }
@@ -102,7 +99,9 @@ final class RemoteSession: Identifiable {
     func connect() {
         guard let window = display?.window, let screen = window.windowScene?.screen else { return }
         disconnect()
-        if phase != .reconnecting { phase = .connecting }
+        lifecycle.open()
+        measurements.connectionBegan(at: timing.now())
+        Self.log.info("Connecting in \(self.usesHighPerformance ? "High Performance" : "Standard", privacy: .public) mode")
         let current = generation
         let credentials = Credentials(username: mac.username, password: password)
         let (stream, continuation) = AsyncStream.makeStream(of: RFBEvent.self)
@@ -128,7 +127,7 @@ final class RemoteSession: Identifiable {
 
     func disconnect() {
         generation += 1
-        isWaitingForPicture = false
+        if lifecycle.isWaitingForPicture { lifecycle.close() }
         files.interrupt()
         sentClipboard = nil
         onClipboardStored = nil
@@ -143,30 +142,31 @@ final class RemoteSession: Identifiable {
 
     /// The connection stays open until iOS stops the app. Thus, a short visit to a different app needs no new login.
     func suspend() {
-        guard !isSuspended else { return }
-        isSuspended = true
+        guard lifecycle.suspend() else { return }
+        Self.log.info("The app is in the background")
         releaseAllKeys()
         setButtons([])
         backgroundTime.begin { [weak self] in self?.disconnect() }
     }
 
     func resume() {
-        guard isSuspended else { return }
-        isSuspended = false
+        guard lifecycle.resume() else { return }
+        Self.log.info("The app is active again")
         backgroundTime.end()
-        reconnectRetries = 0
         display?.setNeedsRender()
         guard client != nil else { return reconnect() }
         if phase == .connected { checkConnection() }
     }
 
     private func reconnect() {
-        if phase == .connected { phase = .reconnecting }
+        lifecycle.reconnect()
+        measurements.reconnected()
+        Self.log.info("Reconnecting")
         connect()
     }
 
     private func checkConnection() {
-        isWaitingForPicture = true
+        lifecycle.waitForPicture()
         if !usesHighPerformance, let desktop {
             let screen = PixelRectangle(x: 0, y: 0, width: desktop.texture.width, height: desktop.texture.height)
             client?.send(ClientMessage.updateRequest(screen))
@@ -175,7 +175,7 @@ final class RemoteSession: Identifiable {
         let current = generation
         Task { [weak self, timing] in
             await timing.sleep(Self.answerTimeout)
-            guard let self, current == generation, isWaitingForPicture, !isSuspended else { return }
+            guard let self, current == generation, lifecycle.isSilent else { return }
             reconnect()
         }
     }
@@ -217,15 +217,24 @@ final class RemoteSession: Identifiable {
         case .connected(_, let newDesktop):
             desktop = newDesktop
             if pointer == .zero { pointer = CGPoint(x: newDesktop.width / 2, y: newDesktop.height / 2) }
-            phase = .connected
-            busyRetries = 0
+            lifecycle.pictureArrived()
+            let seconds = measurements.pictureArrived(at: timing.now(), through: client?.interface) ?? 0
+            Self.log.info(
+                "Connected: \(newDesktop.texture.width) x \(newDesktop.texture.height) pixels, first picture after \(seconds, format: .fixed(precision: 2)) s"
+            )
             display?.desktopChanged()
         case .desktopReplaced(let newDesktop):
             desktop = newDesktop
             display?.desktopChanged()
         case .framePresented:
-            isWaitingForPicture = false
+            if lifecycle.isWaitingForPicture { lifecycle.frameArrived() }
+            measurements.frameShown()
             display?.setNeedsRender()
+        case .videoStatistics(let statistics):
+            measurements.received(statistics)
+            Self.log.debug(
+                "Video: \(statistics.megabitsPerSecond, format: .fixed(precision: 1)) Mbit/s, \(statistics.lossPercent, format: .fixed(precision: 1))% lost, \(statistics.addedDelay * 1000, format: .fixed(precision: 0)) ms added delay, \(statistics.keyFrameRequests) repairs"
+            )
         case .cursorShape(let shape):
             cursorShape = shape
             display?.cursorChanged()
@@ -237,30 +246,25 @@ final class RemoteSession: Identifiable {
             receive(clipboard)
         case .fileTransfer(let transfer, let update):
             files.handle(transfer, update)
-        case .ended where isSuspended:
-            disconnect()
-        case .ended(let error as RFBError) where isWaitingForPicture && error.isNetworkFailure:
-            reconnect()
-        case .ended(RFBError.highPerformanceInUse) where busyRetries < Self.maximumBusyRetries:
-            // The Mac needs a few seconds to close a previous session.
-            busyRetries += 1
-            disconnect()
-            retryLater()
-        case .ended(let error as RFBError)
-            where phase == .reconnecting && error.isNetworkFailure && reconnectRetries < Self.maximumReconnectRetries:
-            // After the device wakes, its network needs a few seconds.
-            reconnectRetries += 1
-            disconnect()
-            retryLater()
-        case .ended(let error as RFBError)
-            where phase.isConnecting && usesHighPerformance && error.isHighPerformanceUnavailable:
-            busyRetries = 0
-            usesHighPerformance = false
-            connect()
         case .ended(let error):
-            busyRetries = 0
-            disconnect()
-            phase = .failed(error.localizedDescription)
+            let recovery = lifecycle.end(with: error)
+            Self.log.notice(
+                "The connection ended: \(String(describing: error), privacy: .public). Next: \(String(describing: recovery), privacy: .public)"
+            )
+            switch recovery {
+            case .close:
+                disconnect()
+            case .reconnect:
+                reconnect()
+            case .retryLater:
+                disconnect()
+                retryLater()
+            case .connect:
+                connect()
+            case .fail:
+                disconnect()
+                measurements.connectionFailed()
+            }
         }
     }
 

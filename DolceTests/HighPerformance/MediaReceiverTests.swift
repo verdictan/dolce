@@ -58,7 +58,7 @@ final class MediaReceiverTests: XCTestCase {
         (videoPeer, soundPeer) = (try MediaPeer(), try MediaPeer())
         receiver = try MediaReceiver(
             host: .ipv4(.loopback), soundPort: soundPeer.port, videoPort: videoPeer.port, offer: offer, player: player,
-            now: uptime.now, onPicture: pictures.post, onFailure: failures.post
+            now: uptime.now, onStatistics: { _ in }, onPicture: pictures.post, onFailure: failures.post
         )
     }
 
@@ -169,7 +169,7 @@ final class MediaReceiverTests: XCTestCase {
 
     func testControlPacketsBreakTheSilence() throws {
         _ = try start()
-        uptime.advance(6)
+        uptime.advance(4)
         _ = try nextReport(after: rateReport)
         let body = ReceiverReport.alive(from: 1) + be32(0)
         let macControl = PacketCipher(masterKey: offer.video.fromMac, purpose: .control)
