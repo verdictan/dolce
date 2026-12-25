@@ -22,11 +22,12 @@ final class SmallViewTests: XCTestCase {
     }
 
     func testNoMacs() {
-        screen = Screen(NoMacsView(isBlocked: false) { self.calls.append("add") })
+        screen = Screen(NoMacsView(isBlocked: false, add: { self.calls.append("add") }, openDemo: { self.calls.append("demo") }))
         screen.press("Add Mac")
-        XCTAssertEqual(calls, ["add"])
+        screen.press("Try the Demo Mac")
+        XCTAssertEqual(calls, ["add", "demo"])
         screen.close()
-        screen = Screen(NoMacsView(isBlocked: true) {})
+        screen = Screen(NoMacsView(isBlocked: true, add: {}, openDemo: {}))
         screen.waitFor("Dolce needs access to your local network")
         screen.waitFor("Open Local Network Settings")
     }
@@ -152,7 +153,9 @@ final class MacEditorTests: XCTestCase {
     }
 
     func testAcknowledgements() {
-        screen = Screen(HelpView(), size: CGSize(width: 402, height: 1800))
+        let storage = Storage()
+        defer { storage.delete() }
+        screen = Screen(SettingsView(store: storage.makeStore()), size: CGSize(width: 402, height: 1800))
         screen.press("Acknowledgements")
         screen.waitFor("Permission is hereby granted")
     }
@@ -178,7 +181,7 @@ final class MacEditorTests: XCTestCase {
         draft.usesHighPerformance = false
         show(draft)
         screen.waitFor("Mini")
-        screen.waitFor("The Mac screen goes blank when the Dolce keyboard opens. With a hardware keyboard, it stays on. Movement is much slower, and there is no sound. Only the login is encrypted. On other networks, use a VPN.")
+        screen.waitFor("The Mac screen goes blank when the Dolce keyboard opens. With a hardware keyboard, it stays on. Movement is much slower, and there is no sound. Only the login is encrypted, but you can encrypt all data below.")
         XCTAssertEqual(screen.views(UITextField.self).count, 2)
         XCTAssertFalse(screen.shows("Delete Mac"))
         screen.press("Cancel")
@@ -255,6 +258,9 @@ final class MacsViewTests: XCTestCase {
     private var clients: [FakeClient] = []
     private var sessions: [RemoteSession] = []
     private var screen: Screen!
+    private let quickConnect = QuickConnect()
+    private var confirmations: [String] = []
+    private var isConfirmed = true
 
     override func tearDown() async throws {
         screen?.close()
@@ -272,9 +278,10 @@ final class MacsViewTests: XCTestCase {
         return mac
     }
 
-    private func show(_ phase: ScenePhase = .active) -> MacStore {
+    private func show(_ phase: ScenePhase = .active, startMac: Binding<UUID?> = .constant(nil), isFirstLaunch: Bool = false) -> MacStore {
+        storage.defaults.set(!isFirstLaunch, forKey: "knowsControls")
         let store = storage.makeStore()
-        let view = MacsView(store: store, makeSession: { [storage] mac, password, _ in
+        let view = MacsView(store: store, startMac: startMac, makeSession: { [storage] mac, password, _ in
             let session = RemoteSession(
                 mac: mac, password: password, pictures: storage.pictures, defaults: storage.defaults
             ) {
@@ -284,7 +291,10 @@ final class MacsViewTests: XCTestCase {
             }
             self.sessions.append(session)
             return session
-        }, browser: browser)
+        }, browser: browser, quickConnect: quickConnect, owner: DeviceOwner(canConfirm: { true }, confirm: {
+            self.confirmations.append($0)
+            return self.isConfirmed
+        }))
         screen = Screen(view.environment(\.scenePhase, phase))
         return store
     }
@@ -295,6 +305,31 @@ final class MacsViewTests: XCTestCase {
         screen.waitFor("No Macs")
         screen.press("Add Mac")
         waitUntil { screen.views(UITextField.self).count == 5 }
+    }
+
+    func testDemoMac() {
+        _ = show()
+        screen.press("Try the Demo Mac")
+        screen.waitFor("Mac screen")
+        XCTAssertEqual(sessions.count, 0, "The demo needs no saved Mac")
+    }
+
+    func testTheFirstLaunchShowsTheDemo() {
+        _ = show(isFirstLaunch: true)
+        screen.waitFor("Slide one finger on the picture")
+        XCTAssertFalse(browser.isBrowsing, "The request for the local network must wait")
+        XCTAssertTrue(storage.defaults.bool(forKey: "knowsControls"))
+        screen.press("Skip")
+        screen.press("Go to Your Macs")
+        screen.waitFor("No Macs")
+        waitUntil { browser.isBrowsing }
+    }
+
+    func testAFirstLaunchFromAWidgetOpensTheMac() throws {
+        let mac = try save("Studio")
+        _ = show(startMac: .constant(mac.id), isFirstLaunch: true)
+        waitUntil { clients.count == 1 }
+        XCTAssertFalse(storage.defaults.bool(forKey: "knowsControls"), "The next launch shows the demo")
     }
 
     func testScenePhases() {
@@ -330,6 +365,62 @@ final class MacsViewTests: XCTestCase {
         waitUntil { clients.count == 2 }
         screen.press("Cancel")
         screen.waitFor("Connect to Studio")
+    }
+
+    func testQuickConnectOpensTheMacAndReplacesTheSession() throws {
+        let (first, second) = (try save("Studio"), try save("Mini"))
+        quickConnect.request(first.id)
+        _ = show()
+        waitUntil { clients.count == 1 }
+        XCTAssertEqual(sessions.last?.mac, first)
+        XCTAssertNil(quickConnect.requested)
+        quickConnect.request(first.id)
+        screen.layOut()
+        XCTAssertEqual(sessions.count, 1, "The session of this Mac is already open")
+        quickConnect.request(second.id)
+        waitUntil { clients.count == 2 }
+        XCTAssertEqual(sessions.last?.mac, second)
+        XCTAssertEqual(clients[0].stops, 1)
+        quickConnect.request(UUID())
+        waitUntil { quickConnect.requested == nil }
+        XCTAssertEqual(sessions.count, 2)
+    }
+
+    func testANewWindowOpensItsMacOneTime() throws {
+        let mac = try save("Studio")
+        var start: UUID? = mac.id
+        _ = show(startMac: Binding { start } set: { start = $0 })
+        waitUntil { clients.count == 1 }
+        XCTAssertNil(start)
+    }
+
+    func testAnotherWindowKeepsItsMac() throws {
+        let mac = try save("Studio")
+        let other = RemoteSession(mac: mac, password: "", pictures: storage.pictures, defaults: storage.defaults)
+        OpenSessions.shared.begin(other)
+        quickConnect.request(QuickConnect.link(to: mac.id))
+        _ = show()
+        screen.layOut()
+        if UIApplication.shared.supportsMultipleScenes { XCTAssertEqual(sessions.count, 0) }
+        XCTAssertNil(quickConnect.requested)
+        OpenSessions.shared.end(other)
+    }
+
+    func testTheOwnerConfirmsBeforeAConnectionAndAnEdit() throws {
+        _ = try save("Studio")
+        let store = show()
+        store.requiresOwner = true
+        isConfirmed = false
+        screen.press("Connect to Studio")
+        waitUntil { confirmations == ["Connect to Studio"] }
+        screen.press("Edit Studio")
+        waitUntil { confirmations.count == 2 }
+        screen.layOut()
+        XCTAssertEqual(sessions.count, 0)
+        XCTAssertFalse(screen.shows("Log in as you do on the Mac."))
+        isConfirmed = true
+        screen.press("Connect to Studio")
+        waitUntil { clients.count == 1 }
     }
 
     func testAMissingPasswordOpensTheEditor() throws {

@@ -14,7 +14,7 @@ final class RFBClientTests: XCTestCase {
     private func connect(width: Int = 4, height: Int = 2, banner: String = "RFB 003.008\n") throws {
         let log = EventLog()
         let server = try LoopbackServer()
-        client = RFBClient(endpoint: server.endpoint, credentials: LoginServer.account, visiblePixels: CGSize(width: 1000, height: 1000), onEvent: log.post)
+        client = RFBClient(transport: TCPTransport(endpoint: server.endpoint), credentials: LoginServer.account, visiblePixels: CGSize(width: 1000, height: 1000), onEvent: log.post)
         client.start()
         peer = try server.accept()
         self.log = log
@@ -23,7 +23,7 @@ final class RFBClientTests: XCTestCase {
         XCTAssertEqual(try peer.read(1), Data([1]))
         let bounds = PixelRectangle(x: 0, y: 0, width: width, height: height)
         let setup = AppleMessage.viewerInfo + AppleMessage.controlMode + AppleMessage.watchPasteboard
-            + ClientMessage.bgra32PixelFormat + ClientMessage.encodings(Encoding.allCases) + updateMessages(bounds)
+            + ClientMessage.bgra32PixelFormat + ClientMessage.encodings(Encoding.usual) + updateMessages(bounds)
         XCTAssertEqual(try peer.read(setup.count), setup)
     }
 
@@ -67,6 +67,32 @@ final class RFBClientTests: XCTestCase {
             XCTAssertEqual(try peer.read(request.count + marker.count), request + marker)
             client.stop()
         }
+    }
+
+    func testDisplays() throws {
+        try connect(banner: "RFB 003.889\n")
+        peer.send(update(rectangle(0, 0, 1, 1, 0, pixels(9))))
+        let store = try nextStore()
+        try log.expectFrame()
+        client.requestDisplays()
+        let question = ClientMessage.encodings(Encoding.withDisplays)
+            + ClientMessage.updateRequest(PixelRectangle(x: 0, y: 0, width: 16, height: 16))
+        XCTAssertEqual(try peer.read(question.count), question)
+        func entry(_ id: Int, _ left: Int, _ width: Int, _ height: Int, _ flags: Int) -> Data {
+            Data(count: 16) + be32(id) + be16(0, 0, 0, 0) + be16(0, left, height, left + width) + be32(flags) + Data(count: 16)
+        }
+        let layout = Data(count: 18) + be16(2) + entry(4, 0, 3200, 1800, 1) + entry(7, 3200, 1280, 800, 0)
+        peer.send(update(rectangle(0, 0, 0, 0, 0x451, be16(layout.count) + layout)))
+        guard case .displays(let displays) = try log.next() else { return XCTFail("No displays") }
+        XCTAssertEqual(displays, [
+            MacDisplay(id: 4, width: 3200, height: 1800, isMain: true), MacDisplay(id: 7, width: 1280, height: 800, isMain: false),
+        ])
+        client.selectDisplay(7)
+        client.selectDisplay(nil)
+        let expected = ClientMessage.encodings(Encoding.usual) + updateMessages(store.bounds)
+            + Data([0x0D, 0, 0, 0, 0, 0, 0, 7]) + ClientMessage.updateRequest(store.bounds)
+            + Data([0x0D, 1, 0, 0, 0, 0, 0, 0]) + ClientMessage.updateRequest(store.bounds)
+        XCTAssertEqual(try peer.read(expected.count), expected)
     }
 
     func testPixelEncodings() throws {
@@ -134,6 +160,37 @@ final class RFBClientTests: XCTestCase {
         client.send(Data([1, 2, 3]))
         client.sendPointer(x: 1, y: 2, buttons: .right)
         XCTAssertEqual(try peer.read(9), Data([1, 2, 3]) + ClientMessage.pointer(x: 1, y: 2, buttons: .right))
+    }
+
+    func testAMacThatDoesNotAnswer() throws {
+        let log = EventLog()
+        let server = try LoopbackServer()
+        client = RFBClient(
+            transport: TCPTransport(endpoint: server.endpoint), credentials: LoginServer.account, visiblePixels: CGSize(width: 1, height: 1),
+            answerTimeout: 0.2, onEvent: log.post
+        )
+        client.start()
+        peer = try server.accept()
+        guard case .ended(RFBError.noAnswer) = try log.next() else { return XCTFail("The client still waits") }
+    }
+
+    func testSilenceIsNormalAfterTheFirstPicture() throws {
+        let log = EventLog()
+        let server = try LoopbackServer()
+        client = RFBClient(
+            transport: TCPTransport(endpoint: server.endpoint), credentials: LoginServer.account, visiblePixels: CGSize(width: 9, height: 9),
+            answerTimeout: 1, onEvent: log.post
+        )
+        client.start()
+        peer = try server.accept()
+        try LoginServer.acceptVNCPassword(peer)
+        peer.send(LoginServer.desktop(width: 1, height: 1, name: text("Mac")))
+        peer.send(update(rectangle(0, 0, 1, 1, 0, pixels(9))))
+        guard case .connected = try log.next() else { return XCTFail("No picture") }
+        try log.expectFrame()
+        Thread.sleep(forTimeInterval: 1.3)
+        peer.send(update(rectangle(0, 0, 1, 1, 0, pixels(8))))
+        try log.expectFrame()
     }
 
     func testDamagedMessages() throws {

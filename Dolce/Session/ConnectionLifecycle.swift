@@ -20,6 +20,7 @@ struct ConnectionLifecycle: Equatable {
         /// After the device wakes, its network needs a few seconds.
         case network
         case standardMode
+        case sleepingMac
     }
 
     /// What the session does after its connection ends.
@@ -27,6 +28,7 @@ struct ConnectionLifecycle: Equatable {
 
     private static let maximumBusyRetries = 8
     private static let maximumReconnectRetries = 5
+    private static let maximumWakeRetries = 2
 
     private(set) var phase = Phase.connecting
     private(set) var wait = Wait.mac
@@ -36,8 +38,14 @@ struct ConnectionLifecycle: Equatable {
     private(set) var isWaitingForPicture = false
     private var busyRetries = 0
     private var reconnectRetries = 0
+    private var wakeRetries = 0
+    /// If Dolce was never connected, the address can be incorrect.
+    private var isKnownMac: Bool
 
-    init(usesHighPerformance: Bool) { self.usesHighPerformance = usesHighPerformance }
+    init(usesHighPerformance: Bool, isKnownMac: Bool = false) {
+        self.usesHighPerformance = usesHighPerformance
+        self.isKnownMac = isKnownMac
+    }
 
     var isSilent: Bool { isWaitingForPicture && !isSuspended }
 
@@ -73,6 +81,8 @@ struct ConnectionLifecycle: Equatable {
         wait = .mac
         busyRetries = 0
         reconnectRetries = 0
+        wakeRetries = 0
+        isKnownMac = true
     }
 
     mutating func frameArrived() { isWaitingForPicture = false }
@@ -95,6 +105,11 @@ struct ConnectionLifecycle: Equatable {
             wait = .network
             return .retryLater
         }
+        if let failure, phase == .connecting, isKnownMac, failure.isSilence, wakeRetries < Self.maximumWakeRetries {
+            wakeRetries += 1
+            wait = .sleepingMac
+            return .retryLater
+        }
         if let failure, phase.isConnecting, usesHighPerformance, failure.isHighPerformanceUnavailable {
             busyRetries = 0
             usesHighPerformance = false
@@ -102,6 +117,7 @@ struct ConnectionLifecycle: Equatable {
             return .connect
         }
         busyRetries = 0
+        wakeRetries = 0
         wait = .mac
         phase = .failed(error.localizedDescription)
         return .fail

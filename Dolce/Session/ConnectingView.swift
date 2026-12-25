@@ -14,6 +14,7 @@ struct ConnectingView: View {
             switch session.lifecycle.wait {
             case .busyMac: Text("The Mac closes its previous session. This takes a few seconds.")
             case .network: Text("Waiting for the network.")
+            case .sleepingMac: Text("The Mac does not answer. If it is in sleep, it can need some time to wake.")
             case .standardMode: Text("High Performance is not available. Dolce changes to Standard mode.")
             case .mac: if session.usesHighPerformance { Text("The Mac screen goes blank until you disconnect.") }
             }

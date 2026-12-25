@@ -18,11 +18,11 @@ struct SessionControls: View {
                     }
                 } else if hasSideControls(proxy) {
                     ZStack {
-                        lessonCard.frame(maxWidth: .infinity, maxHeight: .infinity)
+                        lessonCard.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                         sideControls
                             .frame(maxHeight: .infinity)
                             .overlay(alignment: .bottom) {
-                                if !session.showsControls { KeyboardButton(session: session) }
+                                if !session.showsControls { KeyboardButton(session: session).labelStyle(.iconOnly) }
                             }
                             .frame(maxWidth: .infinity, alignment: .trailing)
                             .offset(x: proxy.safeAreaInsets.trailing - session.layoutInsets.right)
@@ -51,10 +51,10 @@ struct SessionControls: View {
 
     private func splitKeyboard(_ halves: SessionLayout.KeyboardHalves) -> some View {
         keyboard(halves: halves)
-            .overlay(alignment: .topLeading) {
+            .overlay(alignment: .bottomLeading) {
                 lessonCard
                     .frame(width: halves.right.minX - halves.left.maxX)
-                    .padding(.top, 12)
+                    .padding(.bottom, 12)
                     .padding(.leading, halves.left.maxX)
             }
             .ignoresSafeArea()
@@ -62,12 +62,12 @@ struct SessionControls: View {
 
     @ViewBuilder private var lessonCard: some View {
         if let lesson = session.gestureLesson {
-            GestureLessonCard(lesson: lesson, session: session).transition(.opacity)
+            GestureLessonCard(lesson: lesson, session: session, close: close).transition(.opacity)
         }
     }
 
     private func keyboard(halves: SessionLayout.KeyboardHalves?) -> some View {
-        MacKeyboard(session: session, halves: halves, stickyModifiers: session.stickyModifiers)
+        MacKeyboard(session: session, halves: halves, letters: session.letterLayout, stickyModifiers: session.stickyModifiers)
     }
 
     private func hasSideControls(_ proxy: GeometryProxy) -> Bool { SessionLayout.hasSideControls(in: windowSize(proxy)) }
@@ -103,7 +103,7 @@ struct SessionControls: View {
             ControlsHandle(session: session, isVertical: false)
                 .frame(maxWidth: .infinity)
                 .overlay(alignment: .trailing) {
-                    if !session.showsControls { KeyboardButton(session: session).padding(.trailing, 20) }
+                    if !session.showsControls { KeyboardButton(session: session).labelStyle(.iconOnly).padding(.trailing, 20) }
                 }
         }
     }

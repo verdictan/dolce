@@ -1,4 +1,5 @@
 import AVFoundation
+import Synchronization
 
 protocol SoundOutput: AnyObject {
     var isRunning: Bool { get }
@@ -8,7 +9,10 @@ protocol SoundOutput: AnyObject {
 }
 
 final class EngineOutput: SoundOutput {
+    /// All sessions of the app share one audio session.
+    private static let users = Mutex(0)
     private let engine: AVAudioEngine
+    private var usesAudioSession = false
     private let player = AVAudioPlayerNode()
 
     var isRunning: Bool { engine.isRunning }
@@ -23,6 +27,8 @@ final class EngineOutput: SoundOutput {
         let session = AVAudioSession.sharedInstance()
         try session.setCategory(.playback, options: .mixWithOthers)
         try session.setActive(true)
+        if !usesAudioSession { Self.users.withLock { $0 += 1 } }
+        usesAudioSession = true
         try engine.start()
         player.play()
     }
@@ -30,6 +36,13 @@ final class EngineOutput: SoundOutput {
     func stop() {
         player.stop()
         engine.stop()
+        guard usesAudioSession else { return }
+        usesAudioSession = false
+        let isLast = Self.users.withLock { users in
+            users -= 1
+            return users == 0
+        }
+        guard isLast else { return }
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 

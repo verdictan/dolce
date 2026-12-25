@@ -16,8 +16,14 @@ final class Screen {
         unsafeBitCast(function, to: (@convention(c) (Int32) -> Void).self)(1)
     }()
 
+    private static var scenes: [UIWindowScene] {
+        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    }
+
+    /// iOS can replace the window of the app when it restores more than one.
     static var scene: UIWindowScene {
-        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first!
+        waitUntil { !scenes.isEmpty }
+        return scenes[0]
     }
 
     init(size: CGSize = Screen.portrait) {

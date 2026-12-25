@@ -62,7 +62,7 @@ final class HighPerformanceClient: RemoteClient, @unchecked Sendable {
         endpoint: NWEndpoint, credentials: Credentials, display: VirtualDisplay, refreshRate: Int, timing: Timing = .system,
         uptime: @escaping @Sendable () -> Double = MediaReceiver.uptime, onEvent: @escaping @Sendable (RFBEvent) -> Void
     ) {
-        stream = ByteStream(endpoint: endpoint)
+        stream = ByteStream(transport: TCPTransport(endpoint: endpoint), answerTimeout: RFBClient.answerTimeout)
         self.credentials = credentials
         target = display
         self.refreshRate = refreshRate
@@ -110,6 +110,10 @@ final class HighPerformanceClient: RemoteClient, @unchecked Sendable {
         }
         if isNew { send(display.configurationMessage(refreshRate: refreshRate)) }
     }
+
+    /// The virtual display shows all windows of the Mac.
+    func requestDisplays() {}
+    func selectDisplay(_ id: MacDisplay.ID?) {}
 
     func sendPointer(x: Int, y: Int, buttons: PointerButtons) {
         send(ClientMessage.pointer(x: x, y: y, buttons: buttons.inAppleOrder))
@@ -315,6 +319,7 @@ final class HighPerformanceClient: RemoteClient, @unchecked Sendable {
             return !hasEnded
         }
         guard isCurrent else { throw RFBError.disconnected }
+        stream.answerTimeout = nil
         created.start()
         return created
     }

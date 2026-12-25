@@ -174,7 +174,7 @@ final class DesktopRenderer {
         encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
     }
 
-    private static let arrow: CursorShape = {
+    nonisolated static let arrow: CursorShape = {
         let (width, height) = (28, 42)
         var pixels = [UInt32](repeating: 0, count: width * height)
         pixels.withUnsafeMutableBytes { bytes in

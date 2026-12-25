@@ -2,14 +2,20 @@ import SwiftUI
 
 struct StandardModeNotice: View {
     private static let duration: Duration = .seconds(8)
+    let isEncrypted: Bool
     let timing: Timing
     @State private var isVisible = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private var message: String {
+        isEncrypted ? String(localized: "High Performance is not available. SSH encrypts this session.")
+            : String(localized: "High Performance is not available. Only the login is encrypted.")
+    }
+
     var body: some View {
         VStack {
             if isVisible {
-                Text("High Performance is not available. Only the login is encrypted.")
+                Text(message)
                     .font(.subheadline)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal)
@@ -23,9 +29,7 @@ struct StandardModeNotice: View {
         .allowsHitTesting(false)
         .animation(.default, value: isVisible)
         .task {
-            AccessibilityNotification.Announcement(
-                String(localized: "High Performance is not available. Only the login is encrypted.")
-            ).post()
+            AccessibilityNotification.Announcement(message).post()
             await timing.sleep(Self.duration)
             isVisible = false
         }

@@ -29,6 +29,12 @@ enum AppleMessage {
         return data
     }
 
+    static func selectDisplay(_ id: MacDisplay.ID?) -> Data {
+        var data = Data([0x0D, id == nil ? 1 : 0, 0, 0])
+        data.append(bigEndian: id ?? 0)
+        return data
+    }
+
     static func pushUpdates(of area: PixelRectangle, everyMicroseconds interval: UInt32) -> Data {
         var data = Data([9, 0])
         data.append(bigEndian: UInt16(1))

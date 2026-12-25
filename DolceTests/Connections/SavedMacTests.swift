@@ -76,4 +76,35 @@ final class SavedMacTests: XCTestCase {
             XCTAssertEqual(draft.mac, mac)
         }
     }
+
+    func testAnEncryptedMac() throws {
+        var draft = MacEditor.Draft()
+        (draft.host, draft.username, draft.password, draft.usesSSH) = ("10.0.0.2", "ada", "secret", true)
+        let mac = try XCTUnwrap(draft.mac)
+        XCTAssertEqual(mac.sshEndpoint, .hostPort(host: "10.0.0.2", port: 22))
+        XCTAssertEqual(MacEditor.Draft(mac: mac, password: "x", connectsAfterSaving: false).mac, mac)
+        draft.sshPort = "0"
+        XCTAssertNil(draft.mac)
+        draft.usesSSH = false
+        let plain = try XCTUnwrap(draft.mac)
+        XCTAssertNil(plain.sshEndpoint)
+        XCTAssertFalse(plain.isSameMac(as: mac))
+        XCTAssertEqual(bonjour.sshEndpoint(port: 22), .service(name: "Studio", type: "_ssh._tcp", domain: "local.", interface: nil))
+    }
+
+    @MainActor
+    func testANewAddressForgetsTheIdentity() throws {
+        let storage = Storage()
+        defer { storage.delete() }
+        var mac = makeMac(.host("a", port: 5900), usesHighPerformance: false)
+        let store = storage.makeStore()
+        try store.save(mac, password: "x")
+        let identity = MacIdentity(key: "ssh-ed25519 AAAA")
+        identity.save(for: mac.id, in: storage.defaults)
+        try store.save(mac, password: "y")
+        XCTAssertEqual(MacIdentity.saved(for: mac.id, in: storage.defaults), identity)
+        mac.address = .host("b", port: 5900)
+        try store.save(mac, password: "y")
+        XCTAssertNil(MacIdentity.saved(for: mac.id, in: storage.defaults))
+    }
 }

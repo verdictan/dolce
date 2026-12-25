@@ -5,6 +5,8 @@ final class RFBErrorTests: XCTestCase {
     func testDescriptions() {
         let expected: [(RFBError, String)] = [
             (.unreachable("Why."), "Cannot connect to the Mac. Why."),
+            (.screenSharingOff, "Turn on Screen Sharing"),
+            (.noAnswer, "turn Screen Sharing off and on again"),
             (.timedOut, "The Mac did not answer."),
             (.disconnected, "The Mac stopped the connection."),
             (.notScreenSharing, "does not have Screen Sharing"),

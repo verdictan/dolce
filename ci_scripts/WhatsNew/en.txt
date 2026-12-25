@@ -1,0 +1,17 @@
+1.1
+- Type, point, scroll and click with the new Dolce keyboard. Slide over the keys to move the pointer.
+- The pointer goes to your finger on the picture. Slide two fingers to scroll in all directions.
+- The Mac changes the shape of its screen to fill your device, or a display that you connect to it.
+- Type accents: hold a letter. Select a QWERTY, AZERTY, QWERTZ or Spanish layout.
+- Connect from a widget, Control Center, Siri, Spotlight, Shortcuts or the app icon.
+- On iPad, open two Macs in two windows, and drag files onto the Mac.
+- Watch a Mac without control in the new View Only mode.
+- Save your own key combinations, and choose one display of a Mac with several.
+- Encrypt Standard mode through SSH.
+- Use shortcuts for the Finder, Safari, Xcode, Final Cut Pro, Keynote and Terminal.
+- Try the gestures and the keyboard with a demo Mac.
+- Protect your Macs with Face ID, and share the list between your devices with iCloud.
+- Dolce now speaks Spanish, French, German, Japanese and Simplified Chinese.
+- Use Apple Pencil to point, click and scroll.
+- The video adapts to the speed of your network, and Dolce connects again when the network returns.
+- Short practice steps show the gestures, and Connection Details shows the quality of your session.

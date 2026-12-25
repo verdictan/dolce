@@ -12,7 +12,7 @@ private final class KeyElement: UIAccessibilityElement {
 /// A keyboard that is also a trackpad. A tap types the key. A slide moves the pointer or scrolls.
 final class MacKeyboardView: UIView {
     private enum Mode: Equatable {
-        case key, pointer, button
+        case key, accents, pointer, button
         /// Nil scrolls in the two directions.
         case scroll(ScrollAxis?)
 
@@ -31,11 +31,13 @@ final class MacKeyboardView: UIView {
         /// A later slide or release of this touch types nothing.
         var hasRepeated = false
         var order = 0
+        var accent = 0
     }
 
     private static let slideDistance: CGFloat = 10
     private static let repeatDelay: TimeInterval = 0.4
     private static let repeatInterval: TimeInterval = 0.06
+    private static let accentDelay: TimeInterval = 0.4
 
     private let session: RemoteSession
     var halves: SessionLayout.KeyboardHalves? { didSet { if halves != oldValue { endTouches() } } }
@@ -43,6 +45,7 @@ final class MacKeyboardView: UIView {
     private var showsSymbols = false { didSet { keysChanged() } }
     private var isShifted = false { didSet { keysChanged() } }
     private var keyRepeat: Timer?
+    private var accentHold: Timer?
     private var pressCount = 0
     /// The picture can hold a button at the same time. A key must not release it.
     private var heldButtons: PointerButtons = []
@@ -64,7 +67,9 @@ final class MacKeyboardView: UIView {
     required init?(coder: NSCoder) { fatalError("Storyboards are not used") }
 
     private var layout: MacKeyboardLayout {
-        MacKeyboardLayout(size: bounds.size, halves: halves, showsSymbols: showsSymbols, isShifted: isShifted)
+        MacKeyboardLayout(
+            size: bounds.size, halves: halves, letters: session.letterLayout, showsSymbols: showsSymbols, isShifted: isShifted
+        )
     }
 
     override func layoutSubviews() {
@@ -83,8 +88,19 @@ final class MacKeyboardView: UIView {
             element.accessibilityFrameInContainerSpace = place.frame
             element.accessibilityTraits = isOn(place.key) ? [.keyboardKey, .selected] : .keyboardKey
             element.press = { [weak self] in self?.pressFromAccessibility(place.key) }
+            element.accessibilityCustomActions = accentActions(for: place.key)
         }
         accessibilityElements = elements
+    }
+
+    private func accentActions(for key: MacKey) -> [UIAccessibilityCustomAction]? {
+        guard case .character(let character) = key else { return nil }
+        return KeyAccents.variants(of: character).map { accent in
+            UIAccessibilityCustomAction(name: String(accent)) { [weak self] _ in
+                self?.activate(.character(accent))
+                return true
+            }
+        }
     }
 
     private func pressFromAccessibility(_ key: MacKey) {
@@ -110,6 +126,7 @@ final class MacKeyboardView: UIView {
             )
             pressCount += 1
             if let key, key.repeats { startRepeat(of: key, for: touch) }
+            holdForAccents(touch)
         }
         sendButtons()
         redraw(Set(touches.compactMap { tracks[$0]?.key }))
@@ -119,6 +136,13 @@ final class MacKeyboardView: UIView {
         for touch in touches {
             guard var track = tracks[touch], track.mode != .button else { continue }
             let point = touch.location(in: self)
+            if track.mode == .accents {
+                let accent = accents(of: track)?.index(at: point.x) ?? 0
+                guard accent != track.accent else { continue }
+                tracks[touch]?.accent = accent
+                setNeedsDisplay()
+                continue
+            }
             if track.mode == .key {
                 guard hypot(point.x - track.start.x, point.y - track.start.y) > Self.slideDistance else { continue }
                 tracks[touch] = track
@@ -154,6 +178,9 @@ final class MacKeyboardView: UIView {
                 guard !isCancelled else { break }
                 typeKeysPressed(before: track)
                 if !track.hasRepeated, let key = key(of: track) { activate(key) }
+            case .accents:
+                setNeedsDisplay()
+                if !isCancelled, let accents = accents(of: track) { activate(.character(accents.options[track.accent])) }
             case .scroll(let axis):
                 guard !tracks.values.contains(where: { $0.mode.isScroll }) else { break }
                 let velocity = isCancelled ? .zero : axis?.part(of: track.velocity) ?? track.velocity
@@ -186,8 +213,9 @@ final class MacKeyboardView: UIView {
     /// Two fingers scroll. One finger moves the pointer.
     private func beginSlide(of touch: UITouch) {
         stopRepeat()
+        accentHold?.invalidate()
         guard let track = tracks[touch] else { return }
-        let fingers = tracks.filter { $0.value.mode != .button }
+        let fingers = tracks.filter { ![.button, .accents].contains($0.value.mode) }
         if fingers.count >= 2 {
             let isScrolling = fingers.values.contains { $0.mode.isScroll }
             let point = touch.location(in: self)
@@ -213,7 +241,7 @@ final class MacKeyboardView: UIView {
             let part = axis?.part(of: delta) ?? delta
             let gain = Self.scrollGain(track.velocity) / fingers
             session.display?.trackpadScrolled(by: CGPoint(x: part.x * gain, y: part.y * gain), phase: .changed)
-        case .key, .button:
+        case .key, .accents, .button:
             break
         }
     }
@@ -231,8 +259,7 @@ final class MacKeyboardView: UIView {
 
     private func sendButtons() {
         var buttons: PointerButtons = []
-        // A practice click must not press something on the Mac.
-        for track in tracks.values where track.mode == .button && session.gestureLesson?.button == nil {
+        for track in tracks.values where track.mode == .button {
             buttons.insert(track.key == .leftButton ? .left : .right)
         }
         guard buttons != heldButtons else { return }
@@ -243,7 +270,7 @@ final class MacKeyboardView: UIView {
     // MARK: Keys
 
     private func activate(_ key: MacKey) {
-        if session.gestureLesson == .type, key != .hide { return session.practiced(.type) }
+        if key != .hide { session.practiced(.type) }
         switch key {
         case .character(let character):
             session.type(String(character))
@@ -283,6 +310,25 @@ final class MacKeyboardView: UIView {
         }
     }
 
+    /// A key that types a shortcut must not wait for an accent.
+    private func holdForAccents(_ touch: UITouch) {
+        accentHold?.invalidate()
+        guard let track = tracks[touch], accents(of: track) != nil, session.stickyModifiers.isEmpty else { return }
+        accentHold = Timer.scheduledTimer(withTimeInterval: Self.accentDelay, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, let track = self.tracks[touch], track.mode == .key, !track.hasRepeated else { return }
+                self.tracks[touch]?.mode = .accents
+                self.setNeedsDisplay()
+            }
+        }
+    }
+
+    private func accents(of track: Track) -> KeyAccents? {
+        guard let place = layout.place(at: track.start), case .character(let character) = place.key else { return nil }
+        let area = halves.map { $0.left.contains(track.start) ? $0.left : $0.right } ?? bounds
+        return KeyAccents(of: character, at: place.frame, in: area)
+    }
+
     private func stopRepeat() {
         keyRepeat?.invalidate()
         keyRepeat = nil
@@ -295,6 +341,7 @@ final class MacKeyboardView: UIView {
 
     private func endTouches() {
         stopRepeat()
+        accentHold?.invalidate()
         if tracks.values.contains(where: { $0.mode.isScroll }) { session.display?.trackpadScrollEnded(velocity: .zero) }
         tracks = [:]
         sendButtons()
@@ -326,6 +373,21 @@ final class MacKeyboardView: UIView {
             UIBezierPath(roundedRect: place.frame, cornerRadius: 7).fill()
             let color = (isOn ? UIColor.black : .white).withAlphaComponent(labelOpacity)
             drawLabel(of: place.key, in: place.frame, color: color)
+        }
+        for track in tracks.values where track.mode == .accents { drawAccents(of: track) }
+    }
+
+    private func drawAccents(of track: Track) {
+        guard let accents = accents(of: track) else { return }
+        UIColor(white: 0.25, alpha: 1).setFill()
+        UIBezierPath(roundedRect: accents.frame, cornerRadius: 9).fill()
+        for (index, (option, frame)) in zip(accents.options, accents.frames).enumerated() {
+            let isSelected = index == track.accent
+            if isSelected {
+                UIColor.white.setFill()
+                UIBezierPath(roundedRect: frame.insetBy(dx: 2, dy: 2), cornerRadius: 7).fill()
+            }
+            drawLabel(of: .character(option), in: frame, color: isSelected ? .black : .white)
         }
     }
 

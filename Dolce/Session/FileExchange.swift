@@ -73,12 +73,13 @@ final class FileExchange {
         _ providers: [NSItemProvider], through client: any RemoteClient,
         onEnd: @escaping ([String]) -> Void, onFailure: @escaping () -> Void
     ) {
+        let localFolder = URL.temporaryDirectory.appending(path: "To Mac \(UUID().uuidString)", directoryHint: .isDirectory)
+        let copies = PastedFiles.copies(of: providers, into: localFolder)
         run(.toMac(0), failure: String(localized: "Dolce could not read or send the files. If iOS asks, tap Allow Paste. To change this, go to Settings > Apps > Dolce > Paste from Other Apps.")) { [self] in
-            let localFolder = URL.temporaryDirectory.appending(path: "To Mac \(UUID().uuidString)", directoryHint: .isDirectory)
             let macFolder = "/private/tmp/Dolce-\(UUID().uuidString)"
             defer { try? FileManager.default.removeItem(at: localFolder) }
             do {
-                let files = try await PastedFiles.load(providers, into: localFolder)
+                let files = try await PastedFiles.files(from: copies)
                 var paths: [String] = []
                 for (index, file) in files.enumerated() {
                     try Task.checkCancellation()

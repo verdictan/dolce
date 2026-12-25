@@ -9,6 +9,8 @@ extension MacEditor {
         var username = ""
         var password = ""
         var usesHighPerformance = true
+        var usesSSH = false
+        var sshPort = String(SavedMac.Address.sshPort)
         var discovered: SavedMac.Address?
         var connectsAfterSaving = true
         private(set) var isSaved = false
@@ -24,6 +26,8 @@ extension MacEditor {
             name = mac.name
             username = mac.username
             usesHighPerformance = mac.usesHighPerformance
+            usesSSH = mac.sshPort != nil
+            sshPort = String(mac.sshPort ?? SavedMac.Address.sshPort)
             isSaved = true
             self.password = password
             self.connectsAfterSaving = connectsAfterSaving
@@ -40,12 +44,14 @@ extension MacEditor {
             return discovered?.displayName ?? String(localized: "Add Mac")
         }
 
-        private var portNumber: UInt16? {
+        private static func number(_ port: String) -> UInt16? {
             guard let number = try? Int(port, format: .number), let port = UInt16(exactly: number), port > 0 else { return nil }
             return port
         }
 
+        private var portNumber: UInt16? { Self.number(port) }
         var isPortValid: Bool { portNumber != nil }
+        var isSSHPortValid: Bool { !usesSSH || Self.number(sshPort) != nil }
 
         var mac: SavedMac? {
             let host = host.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -57,10 +63,10 @@ extension MacEditor {
             } else {
                 return nil
             }
-            guard !username.isEmpty, !password.isEmpty else { return nil }
+            guard !username.isEmpty, !password.isEmpty, isSSHPortValid else { return nil }
             return SavedMac(
                 id: id, name: name.isEmpty ? address.displayName : name, address: address, username: username,
-                usesHighPerformance: usesHighPerformance
+                usesHighPerformance: usesHighPerformance, sshPort: usesSSH ? Self.number(sshPort) : nil
             )
         }
     }

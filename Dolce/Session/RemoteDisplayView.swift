@@ -14,7 +14,7 @@ final class RemoteDisplayView: UIView {
     private static let pointerShapeDelay: Duration = .milliseconds(300)
     private static let detailDelay: Duration = .milliseconds(250)
 
-    private let session: RemoteSession
+    let session: RemoteSession
     private let renderer = DesktopRenderer()
     private var viewport = Viewport()
     private var displayLink: CADisplayLink?
@@ -59,10 +59,14 @@ final class RemoteDisplayView: UIView {
         installGestures()
         addInteraction(UIPointerInteraction(delegate: self))
         addInteraction(UIPencilInteraction(delegate: self))
+        addInteraction(UIDropInteraction(delegate: self))
         session.display = self
         for name in [Notification.Name.GCKeyboardDidConnect, .GCKeyboardDidDisconnect] {
             NotificationCenter.default.addObserver(self, selector: #selector(hardwareKeyboardChanged), name: name, object: nil)
         }
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(windowLostKeys), name: UIWindow.didResignKeyNotification, object: nil
+        )
         renderer.onPresented = { [weak session] arrival, appearance in
             Task { @MainActor in session?.measurements.pictureShown(arrival: arrival, appearance: appearance) }
         }
@@ -80,7 +84,9 @@ final class RemoteDisplayView: UIView {
         super.didMoveToWindow()
         displayLink?.invalidate()
         displayLink = nil
+        ExternalDisplay.shared.remove(self)
         guard window != nil else { return stopKeyRepeat() }
+        ExternalDisplay.shared.add(self)
         let link = CADisplayLink(target: self, selector: #selector(renderIfNeeded))
         link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
         link.add(to: .main, forMode: .common)
@@ -102,7 +108,7 @@ final class RemoteDisplayView: UIView {
         let insets = windowInsets
         if session.layoutInsets != insets { session.layoutInsets = insets }
         let area = pixels(SessionLayout.pictureArea(in: bounds.size, insets: insets, isKeyboardVisible: session.isKeyboardVisible))
-        session.fillDisplay(area.size)
+        session.fillDisplay(externalScreen?.pixels ?? area.size)
         setArea(area)
         setNeedsRender()
     }
@@ -149,7 +155,10 @@ final class RemoteDisplayView: UIView {
         needsRender = true
         idleFrames = 0
         displayLink?.isPaused = false
+        externalScreen?.setNeedsRender()
     }
+
+    private var externalScreen: ExternalDisplayView? { ExternalDisplay.shared.view(for: self) }
 
     /// The answer to a key must not wait for the start of the display link.
     func expectPicture() {
@@ -166,11 +175,13 @@ final class RemoteDisplayView: UIView {
         }
         detail?.request.cancel()
         detail = nil
+        externalScreen?.desktopChanged()
         setNeedsRender()
     }
 
     func cursorChanged() {
         if let shape = session.cursorShape { renderer.setCursor(shape) }
+        externalScreen?.cursorChanged()
         setNeedsRender()
     }
 
@@ -185,7 +196,7 @@ final class RemoteDisplayView: UIView {
 
     /// After a zoom, the Mac sends the picture with the correct detail.
     private func updateDetail() {
-        let scale = viewport.scale
+        let scale = max(viewport.scale, externalScreen?.scale ?? 0)
         guard detail?.scale != scale else { return }
         detail?.request.cancel()
         detail = (scale, Task { [session] in
@@ -332,6 +343,7 @@ final class RemoteDisplayView: UIView {
 
     /// The pointer goes to the finger and follows it.
     @objc private func handleSlide(_ recognizer: UIPanGestureRecognizer) {
+        if session.isViewOnly { return moveViewport(recognizer) }
         let delta = takeDelta(recognizer)
         guard recognizer.state == .began || recognizer.state == .changed else { return }
         movePointer(toFinger: recognizer.location(in: self))
@@ -350,6 +362,7 @@ final class RemoteDisplayView: UIView {
 
     /// A slide after the hold drags. A release without a slide is a right-click.
     @objc private func handleHold(_ recognizer: UILongPressGestureRecognizer) {
+        guard !session.isViewOnly else { return }
         let location = recognizer.location(in: self)
         switch recognizer.state {
         case .began:
@@ -379,9 +392,8 @@ final class RemoteDisplayView: UIView {
 
     @objc private func handleTap(_ recognizer: UITapGestureRecognizer) {
         movePointer(toFinger: recognizer.location(in: self))
-        let isPractice = session.gestureLesson?.button != nil
         session.click(.left)
-        if !isPractice { openKeyboardForText() }
+        openKeyboardForText()
     }
 
     @objc private func handleSecondaryTap(_ recognizer: UITapGestureRecognizer) {
@@ -392,7 +404,7 @@ final class RemoteDisplayView: UIView {
     @objc private func handleTwoFingerPan(_ recognizer: UIPanGestureRecognizer) {
         if recognizer.state == .began {
             cancelSlide()
-            isScrolling = !isPinching
+            isScrolling = !isPinching && !session.isViewOnly
             if isScrolling { movePointer(toFinger: recognizer.location(in: self)) }
         }
         if isScrolling { scroll(recognizer) } else { moveViewport(recognizer) }
@@ -644,6 +656,14 @@ final class RemoteDisplayView: UIView {
         keyRepeat = nil
     }
 
+    /// The key releases go to the other window. Thus, the Mac would keep these keys down.
+    @objc private func windowLostKeys(_ notification: Notification) {
+        guard notification.object as? UIWindow === window else { return }
+        stopKeyRepeat()
+        pressedKeys.values.forEach { session.setKey($0, isDown: false) }
+        pressedKeys = [:]
+    }
+
     func releaseHardwareKeys() {
         stopKeyRepeat()
         pressedKeys = [:]
@@ -662,7 +682,7 @@ final class RemoteDisplayView: UIView {
 
     /// A hardware keyboard has its own keys.
     private func openKeyboardWithoutHardwareKeyboard() {
-        guard !session.isKeyboardVisible, !session.hasHardwareKeyboard() else { return }
+        guard !session.isKeyboardVisible, !session.isViewOnly, !session.hasHardwareKeyboard() else { return }
         session.isKeyboardVisible = true
         didOpenKeyboardAutomatically = true
     }
@@ -737,6 +757,25 @@ extension RemoteDisplayView: UIPencilInteractionDelegate {
         let action = UIPencilInteraction.preferredSqueezeAction
         guard squeeze.phase == .ended, action != .ignore, action != .runSystemShortcut else { return }
         rightClick(squeeze.hoverPose)
+    }
+}
+
+extension RemoteDisplayView: UIDropInteractionDelegate {
+    func dropInteraction(_ interaction: UIDropInteraction, canHandle drop: any UIDropSession) -> Bool {
+        session.acceptsDrop && drop.items.contains { $0.itemProvider.isDroppable }
+    }
+
+    func dropInteraction(_ interaction: UIDropInteraction, sessionDidUpdate drop: any UIDropSession) -> UIDropProposal {
+        let isOnPicture = session.acceptsDrop && isDirect(at: drop.location(in: self))
+        return UIDropProposal(operation: isOnPicture ? .copy : .cancel)
+    }
+
+    func dropInteraction(_ interaction: UIDropInteraction, performDrop drop: any UIDropSession) {
+        isDirectTouch = true
+        session.drop(
+            drop.items.map(\.itemProvider).filter(\.isDroppable),
+            at: viewport.desktopPoint(pixels(drop.location(in: self)))
+        )
     }
 }
 

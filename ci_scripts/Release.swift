@@ -151,19 +151,28 @@ func versionToSubmit(_ number: String, among versions: [JSON], app: String, api:
     return version
 }
 
-func setWhatsNew(_ number: String, version: String, api: AppStoreConnect) async throws {
-    let file = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "WhatsNew.txt")
+/// The App Store uses codes such as "es-ES" and "es-MX". One file has the text for all regions of a language.
+func whatsNew(_ number: String, locale: String) throws -> String {
+    let folder = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "WhatsNew")
+    let language = locale.split(separator: "-").first.map(String.init) ?? locale
+    let files = [locale, language, "en"].map { folder.appending(path: "\($0).txt") }
+    guard let file = files.first(where: { FileManager.default.fileExists(atPath: $0.path) }) else {
+        throw ReleaseError("WhatsNew/en.txt is missing.")
+    }
     let parts = try String(contentsOf: file, encoding: .utf8).split(separator: "\n", maxSplits: 1)
     guard parts.count == 2, parts[0] == number else {
-        throw ReleaseError("The first line of WhatsNew.txt must be \(number), with the text below it.")
+        throw ReleaseError("The first line of \(file.lastPathComponent) must be \(number), with the text below it.")
     }
-    let whatsNew = parts[1].trimmingCharacters(in: .whitespacesAndNewlines)
+    return parts[1].trimmingCharacters(in: .whitespacesAndNewlines)
+}
+
+func setWhatsNew(_ number: String, version: String, api: AppStoreConnect) async throws {
     let localizations = try await api.send("GET", "appStoreVersions/\(version)/appStoreVersionLocalizations").list
     for localization in localizations {
         try await api.send("PATCH", "appStoreVersionLocalizations/\(localization.id)", data: [
             "type": "appStoreVersionLocalizations",
             "id": localization.id,
-            "attributes": ["whatsNew": whatsNew],
+            "attributes": ["whatsNew": try whatsNew(number, locale: localization.text("locale"))],
         ])
     }
 }

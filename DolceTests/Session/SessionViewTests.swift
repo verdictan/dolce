@@ -112,6 +112,8 @@ final class SessionViewTests: XCTestCase {
 
     func testGestureLessons() {
         showControls(width: 400, height: 700)
+        XCTAssertNil(session.gestureLesson, "Only the demo Mac shows the lessons")
+        session.startGestureLessons()
         screen.waitFor("Slide one finger on the picture")
         session.practiced(.click)
         XCTAssertEqual(session.gestureLesson, .movePointer)
@@ -122,15 +124,12 @@ final class SessionViewTests: XCTestCase {
             session.practiced(lesson)
             screen.waitFor(next)
         }
-        waitUntil { fixture.timing.sleeperCount == 1 }
-        fixture.timing.wake()
-        waitUntil { session.gestureLesson == nil }
-        XCTAssertTrue(fixture.storage.defaults.bool(forKey: "knowsControls"))
-        session.desktopShown()
-        XCTAssertNil(session.gestureLesson, "The person knows the gestures")
-        session.repeatGestureLessons()
-        screen.press("Skip")
+        screen.press("Keep Practicing")
         XCTAssertNil(session.gestureLesson)
+        session.startGestureLessons()
+        screen.press("Skip")
+        screen.press("Go to Your Macs")
+        XCTAssertEqual(calls, ["close"])
     }
 
     func testSideControls() {
@@ -138,7 +137,6 @@ final class SessionViewTests: XCTestCase {
         screen.press("Show Controls")
         screen.press("Keyboard")
         screen.waitFor("Hide Keyboard")
-        screen.waitFor("Slide one finger on the picture")
         screen.press("Hide Keyboard")
         XCTAssertFalse(session.isKeyboardVisible)
     }
@@ -166,8 +164,73 @@ final class SessionViewTests: XCTestCase {
         XCTAssertEqual(messages("Lock Mac"), shortcut(0x71, .control, .command))
         XCTAssertEqual(messages("Copy"), shortcut(Keysym.c, .command))
         XCTAssertEqual(messages("Paste"), shortcut(Keysym.v, .command))
+        session.shortcuts.shortcuts = [MacShortcut(name: "Screenshot", keysym: 0x34, modifiers: [.shift, .command])]
+        screen.layOut()
+        XCTAssertEqual(messages("Screenshot, ⇧⌘4"), shortcut(0x34, .command, .shift))
         XCTAssertEqual(calls, [])
         display.close()
+    }
+
+    func testDisplayPicker() throws {
+        fixture = SessionFixture()
+        let display = Screen()
+        display.window.addSubview(RemoteDisplayView(session: session))
+        waitUntil { fixture.allClients.count == 1 }
+        XCTAssertFalse(session.canChooseDisplay)
+        try fixture.connect()
+        XCTAssertTrue(session.canChooseDisplay)
+        screen = Screen(DisplayPicker(session: session))
+        screen.waitFor("Asking the Mac for its displays")
+        XCTAssertEqual(fixture.client.displayRequests, 1)
+        fixture.timing.wake()
+        screen.waitFor("The Mac did not send a list of its displays.")
+        fixture.post(.displays([MacDisplay(id: 1, width: 10, height: 10, isMain: true)]))
+        screen.waitFor("This Mac has only one display.")
+        fixture.post(.displays([
+            MacDisplay(id: 1, width: 10, height: 10, isMain: true), MacDisplay(id: 5, width: 20, height: 10, isMain: false),
+        ]))
+        screen.waitFor("Main Display")
+        session.showDisplay(5)
+        session.showDisplay(5)
+        XCTAssertEqual(fixture.client.selectedDisplays, [5])
+        session.connect()
+        try fixture.connect()
+        XCTAssertEqual(fixture.client.selectedDisplays, [5], "A new connection shows the same display")
+        display.close()
+    }
+
+    func testViewOnlyButton() {
+        fixture = SessionFixture()
+        screen = Screen(KeyboardButton(session: session))
+        session.setViewOnly(true)
+        screen.press("Stop View Only")
+        XCTAssertFalse(session.isViewOnly)
+        screen.press("Keyboard")
+        XCTAssertTrue(session.isKeyboardVisible)
+    }
+
+    func testMyShortcuts() {
+        fixture = SessionFixture()
+        screen = Screen(MacShortcutsView(list: session.shortcuts), size: CGSize(width: 402, height: 1200))
+        screen.press("Add ⌘A")
+        screen.waitFor("My Shortcuts")
+        XCTAssertEqual(session.shortcuts.shortcuts.map(\.title), ["⌘A"])
+        XCTAssertEqual(MacShortcutList(defaults: fixture.storage.defaults).shortcuts, session.shortcuts.shortcuts)
+        XCTAssertEqual(MacShortcut(keysym: Keysym.f1 + 4, modifiers: Set(ModifierKey.allCases)).title, "⌃⌥⇧⌘F5")
+        XCTAssertEqual(Set(MacShortcut.keys.map(\.keysym)).count, MacShortcut.keys.count)
+    }
+
+    func testAppShortcuts() {
+        var own = MacShortcut(name: "Comment", keysym: 0x2F)
+        own.appName = "Xcode"
+        var other = MacShortcut(name: "Play", keysym: 0x20, modifiers: [])
+        other.appName = "Logic Pro"
+        let sets = AppShortcuts.all(with: [own, other, MacShortcut()])
+        XCTAssertEqual(sets.map(\.app), AppShortcuts.usual.map(\.app) + ["Logic Pro"])
+        XCTAssertEqual(sets.first { $0.app == "Xcode" }?.shortcuts.last, own)
+        for shortcut in AppShortcuts.usual.flatMap(\.shortcuts) {
+            XCTAssertTrue(MacShortcut.keys.contains { $0.keysym == shortcut.keysym }, shortcut.title)
+        }
     }
 
     func testShortcutsFailureAlert() {

@@ -2,7 +2,13 @@ import Foundation
 
 enum RFBError: LocalizedError {
     case unreachable(String)
+    case screenSharingOff
+    case remoteLoginOff
+    case remoteLoginNotFound
+    case remoteLoginRefused
+    case identityChanged
     case timedOut
+    case noAnswer
     case disconnected
     case networkLost
     case notScreenSharing
@@ -33,9 +39,17 @@ enum RFBError: LocalizedError {
         }
     }
 
+    /// A Mac in sleep needs some time to wake.
+    var isSilence: Bool {
+        switch self {
+        case .unreachable, .timedOut, .remoteLoginNotFound: true
+        default: false
+        }
+    }
+
     var isNetworkFailure: Bool {
         switch self {
-        case .unreachable, .timedOut, .disconnected, .networkLost: true
+        case .unreachable, .screenSharingOff, .remoteLoginOff, .remoteLoginNotFound, .timedOut, .noAnswer, .disconnected, .networkLost: true
         default: false
         }
     }
@@ -43,7 +57,13 @@ enum RFBError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .unreachable(let reason): String(localized: "Cannot connect to the Mac. \(reason)")
+        case .screenSharingOff: String(localized: "Cannot connect to the Mac. Turn on Screen Sharing in System Settings > General > Sharing.")
+        case .remoteLoginOff: String(localized: "Cannot connect through SSH. On the Mac, open System Settings > General > Sharing. Then turn on Remote Login.")
+        case .remoteLoginNotFound: String(localized: "Dolce cannot find Remote Login on the Mac. Make sure that the Mac is on, and that Remote Login is on in System Settings > General > Sharing.")
+        case .remoteLoginRefused: String(localized: "Remote Login did not accept the login. Type the account name, not the full name. On the Mac, make sure that Remote Login allows access for this user.")
+        case .identityChanged: String(localized: "The SSH key of the Mac is not the same as before. This is normal after a new installation of macOS. If you did not change the Mac, do not connect.")
         case .timedOut: String(localized: "The Mac did not answer. Make sure that the Mac is on, is not in sleep, and is on the same network.")
+        case .noAnswer: String(localized: "The Mac accepted the connection, but it does not answer. On the Mac, open System Settings > General > Sharing. Then turn Screen Sharing off and on again.")
         case .disconnected: String(localized: "The Mac stopped the connection.")
         case .networkLost: String(localized: "This device lost its network connection.")
         case .notScreenSharing: String(localized: "The device at this address does not have Screen Sharing.")

@@ -5,10 +5,21 @@ struct ShortcutsMenu: View {
     @State var failure: String?
     @State private var showsGestures = false
     @State private var showsDetails = false
+    @State private var showsShortcuts = false
+    @State private var showsDisplays = false
 
     var body: some View {
         Menu {
-            ShortcutsMenuItems(session: session, failure: $failure)
+            if !session.isViewOnly { ShortcutsMenuItems(session: session, failure: $failure) }
+            Button("My Shortcuts", systemImage: "slider.horizontal.3") { showsShortcuts = true }
+            if session.canChooseDisplay {
+                Button("Choose Display", systemImage: "display.2") { showsDisplays = true }
+            }
+            Picker("Keyboard Layout", systemImage: "keyboard", selection: $session.letterLayout) {
+                ForEach(LetterLayout.allCases) { Text(verbatim: $0.name) }
+            }
+            .pickerStyle(.menu)
+            Toggle("View Only", systemImage: "eye", isOn: Binding { session.isViewOnly } set: { session.setViewOnly($0) })
             Divider()
             if UIDevice.current.userInterfaceIdiom == .pad {
                 Toggle(
@@ -16,7 +27,9 @@ struct ShortcutsMenu: View {
                     isOn: $session.rightClicksWithPencilTap
                 )
             }
-            Button("Practice Gestures", systemImage: "hand.point.up.left", action: session.repeatGestureLessons)
+            if session.mac.isDemo {
+                Button("Practice Gestures", systemImage: "hand.point.up.left", action: session.startGestureLessons)
+            }
             Button("Touch Gestures", systemImage: "hand.draw") { showsGestures = true }
             Button("Connection Details", systemImage: "gauge.with.dots.needle.50percent") { showsDetails = true }
         } label: {
@@ -31,6 +44,27 @@ struct ShortcutsMenu: View {
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) { Button(role: .close) { showsGestures = false } }
+                    }
+            }
+            .presentationDetents([.medium, .large])
+        }
+        .sheet(isPresented: $showsShortcuts) {
+            NavigationStack {
+                MacShortcutsView(list: session.shortcuts)
+                    .navigationTitle("My Shortcuts")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) { Button(role: .close) { showsShortcuts = false } }
+                    }
+            }
+        }
+        .sheet(isPresented: $showsDisplays) {
+            NavigationStack {
+                DisplayPicker(session: session)
+                    .navigationTitle("Choose Display")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) { Button(role: .close) { showsDisplays = false } }
                     }
             }
             .presentationDetents([.medium, .large])
@@ -60,7 +94,7 @@ struct ShortcutsMenuItems: View {
 
     var body: some View {
         Button("Copy", systemImage: "document.on.document", action: session.copy)
-        Button("Copy Files", systemImage: "folder", action: session.copyFiles)
+        if !session.mac.isDemo { Button("Copy Files", systemImage: "folder", action: session.copyFiles) }
         Button("Paste", systemImage: "document.on.clipboard", action: paste)
         Divider()
         shortcut("Spotlight", "magnifyingglass", Keysym.space, [.command])
@@ -68,6 +102,22 @@ struct ShortcutsMenuItems: View {
         shortcut("Previous App", "square.on.square", Keysym.tab, [.command])
         Divider()
         shortcut("Lock Mac", "lock", 0x71, [.control, .command])
+        Divider()
+        Menu("App Shortcuts", systemImage: "square.grid.2x2") {
+            ForEach(AppShortcuts.all(with: session.shortcuts.shortcuts)) { set in
+                Menu(set.app) { ForEach(set.shortcuts, content: button) }
+            }
+        }
+        ForEach(session.shortcuts.shortcuts.filter(\.appName.isEmpty), content: button)
+    }
+
+    private func button(for shortcut: MacShortcut) -> some View {
+        Button {
+            session.press(shortcut.keysym, with: ModifierKey.allCases.filter(shortcut.modifiers.contains))
+        } label: {
+            Text(verbatim: shortcut.title)
+            if !shortcut.name.isEmpty { Text(verbatim: shortcut.keyText) }
+        }
     }
 
     private func paste() {

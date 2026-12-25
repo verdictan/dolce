@@ -1,0 +1,17 @@
+1.1
+- Écrivez, pointez, faites défiler et cliquez avec le nouveau clavier Dolce. Faites glisser un doigt sur les touches pour déplacer le pointeur.
+- Le pointeur va à votre doigt sur l’image. Faites glisser deux doigts pour défiler dans toutes les directions.
+- Le Mac change la forme de son écran pour remplir votre appareil ou un écran que vous y connectez.
+- Saisissez des accents : maintenez une lettre. Choisissez une disposition QWERTY, AZERTY, QWERTZ ou espagnole.
+- Connectez-vous depuis un widget, le centre de contrôle, Siri, Spotlight, Raccourcis ou l’icône de l’app.
+- Sur l’iPad, ouvrez deux Mac dans deux fenêtres et faites glisser des fichiers vers le Mac.
+- Regardez un Mac sans le contrôler avec le nouveau mode Affichage seul.
+- Enregistrez vos propres combinaisons de touches et choisissez un écran d’un Mac qui en a plusieurs.
+- Chiffrez le mode Standard via SSH.
+- Utilisez des raccourcis pour le Finder, Safari, Xcode, Final Cut Pro, Keynote et Terminal.
+- Essayez les gestes et le clavier avec un Mac de démonstration.
+- Protégez vos Mac avec Face ID et partagez la liste entre vos appareils avec iCloud.
+- Dolce parle maintenant espagnol, français, allemand, japonais et chinois simplifié.
+- Utilisez l’Apple Pencil pour pointer, cliquer et faire défiler.
+- La vidéo s’adapte à la vitesse de votre réseau, et Dolce se reconnecte quand le réseau revient.
+- De courts exercices montrent les gestes, et les détails de la connexion montrent la qualité de la session.

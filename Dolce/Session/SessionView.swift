@@ -20,7 +20,7 @@ struct SessionView: View {
             if session.phase.showsDesktop {
                 SessionControls(session: session, close: close)
                 FileExchangeNotice(files: session.files, timing: session.timing)
-                if session.isStandardFallback { StandardModeNotice(timing: session.timing) }
+                if session.isStandardFallback { StandardModeNotice(isEncrypted: session.isEncrypted, timing: session.timing) }
             }
             switch session.phase {
             case .connecting:
@@ -30,7 +30,11 @@ struct SessionView: View {
             case .reconnecting:
                 ReconnectingView(session: session, cancel: close).transition(.opacity)
             case .failed(let message):
-                FailureView(message: message, retry: session.connect, edit: edit, close: close).transition(.opacity)
+                FailureView(
+                    message: message, trust: session.hasNewIdentity ? { session.trustNewIdentity() } : nil,
+                    retry: session.connect, edit: edit, close: close
+                )
+                .transition(.opacity)
             }
         }
         .animation(.easeOut(duration: 0.3), value: session.phase)
@@ -54,7 +58,9 @@ struct SessionView: View {
         .onChange(of: session.phase.isFailed, initial: true) { _, isFailed in
             if isFailed { ScreenWake.end(session.id) } else { ScreenWake.begin(session.id) }
         }
+        .onAppear { OpenSessions.shared.begin(session) }
         .onDisappear {
+            OpenSessions.shared.end(session)
             ScreenWake.end(session.id)
             session.disconnect()
         }
@@ -77,7 +83,7 @@ struct SessionView: View {
 
     private func close() {
         session.savePicture()
-        session.disconnect()
+        session.finish()
         dismiss()
     }
 }

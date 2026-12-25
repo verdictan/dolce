@@ -1,0 +1,17 @@
+1.1
+- Tippe, zeige, scrolle und klicke mit der neuen Dolce-Tastatur. Streiche über die Tasten, um den Zeiger zu bewegen.
+- Der Zeiger folgt deinem Finger auf dem Bild. Streiche mit zwei Fingern, um in alle Richtungen zu scrollen.
+- Der Mac passt die Form seines Bildschirms an dein Gerät oder an ein angeschlossenes Display an.
+- Tippe Akzente: Halte einen Buchstaben gedrückt. Wähle ein QWERTY-, AZERTY-, QWERTZ- oder spanisches Layout.
+- Verbinde dich über ein Widget, das Kontrollzentrum, Siri, Spotlight, Kurzbefehle oder das App-Symbol.
+- Öffne auf dem iPad zwei Macs in zwei Fenstern und ziehe Dateien auf den Mac.
+- Sieh einem Mac ohne Steuerung zu – mit dem neuen Modus „Nur ansehen“.
+- Sichere eigene Tastenkombinationen und wähle ein Display eines Mac mit mehreren Displays.
+- Verschlüssele den Modus „Standard“ über SSH.
+- Nutze Kurzbefehle für Finder, Safari, Xcode, Final Cut Pro, Keynote und Terminal.
+- Probiere die Gesten und die Tastatur mit einem Demo-Mac aus.
+- Schütze deine Macs mit Face ID und teile die Liste über iCloud zwischen deinen Geräten.
+- Dolce spricht jetzt Spanisch, Französisch, Deutsch, Japanisch und vereinfachtes Chinesisch.
+- Zeige, klicke und scrolle mit dem Apple Pencil.
+- Das Video passt sich der Geschwindigkeit deines Netzwerks an, und Dolce verbindet sich wieder, sobald das Netzwerk zurück ist.
+- Kurze Übungen zeigen die Gesten, und die Verbindungsdetails zeigen die Qualität deiner Sitzung.

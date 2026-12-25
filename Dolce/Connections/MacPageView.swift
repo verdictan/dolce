@@ -9,6 +9,8 @@ struct MacPageView: View {
     @State var isConfirmingDelete = false
     @ScaledMetric(wrappedValue: 34, relativeTo: .largeTitle) private var compactNameSize: Double
     @ScaledMetric(wrappedValue: 48, relativeTo: .largeTitle) private var regularNameSize: Double
+    @Environment(\.supportsMultipleWindows) private var supportsMultipleWindows
+    @Environment(\.openWindow) private var openWindow
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -23,7 +25,10 @@ struct MacPageView: View {
                 MacScreen(picture: pictures[mac.id], cornerRadius: isLarge ? 20 : 12, transitionID: mac.id, open: open)
                     .accessibilityLabel("Connect to \(mac.name)")
                     .contextMenu {
-                        MacPageMenu(open: open, edit: { edit(mac) }, delete: { isConfirmingDelete = true })
+                        MacPageMenu(
+                            open: open, openInNewWindow: supportsMultipleWindows ? { openWindow(value: mac.id) } : nil,
+                            edit: { edit(mac) }, delete: { isConfirmingDelete = true }
+                        )
                     }
                     .task(id: mac.id) { await pictures.load(mac.id) }
                     .confirmationDialog("Delete \(mac.name)?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {

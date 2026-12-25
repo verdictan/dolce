@@ -79,9 +79,20 @@ final class MediaPeer {
     let port: UInt16
 
     init() throws {
-        receiver = socket(AF_INET, SOCK_DGRAM, 0)
         sender = socket(AF_INET6, SOCK_DGRAM, 0)
-        port = try bindToLoopback(receiver)
+        var candidate = socket(AF_INET, SOCK_DGRAM, 0)
+        var candidatePort = try bindToLoopback(candidate)
+        while !Self.isFree(candidatePort) {
+            close(candidate)
+            candidate = socket(AF_INET, SOCK_DGRAM, 0)
+            candidatePort = try bindToLoopback(candidate)
+        }
+        (receiver, port) = (candidate, candidatePort)
+    }
+
+    /// A different program can use the port at all addresses. Then the client cannot listen there.
+    private static func isFree(_ port: UInt16) -> Bool {
+        (try? MediaSocket(host: .ipv4(.loopback), port: port, receiveBuffer: 1)) != nil
     }
 
     deinit {
@@ -131,7 +142,7 @@ private func bindToLoopback(_ descriptor: Int32) throws -> UInt16 {
 
 func openStream() throws -> (ByteStream, LoopbackPeer) {
     let server = try LoopbackServer()
-    let stream = ByteStream(endpoint: server.endpoint)
+    let stream = ByteStream(transport: TCPTransport(endpoint: server.endpoint))
     try stream.open(timeout: 10)
     return (stream, try server.accept())
 }

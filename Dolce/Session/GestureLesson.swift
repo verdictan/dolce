@@ -23,15 +23,6 @@ enum GestureLesson: Int, CaseIterable {
 
     var needsKeyboard: Bool { self == .type || self == .slideOverKeys }
 
-    /// A click in these steps must not press something on the Mac.
-    var button: PointerButtons? {
-        switch self {
-        case .click: .left
-        case .rightClick: .right
-        default: nil
-        }
-    }
-
     var title: LocalizedStringResource {
         switch self {
         case .movePointer: "Slide one finger on the picture"
@@ -47,14 +38,14 @@ enum GestureLesson: Int, CaseIterable {
 
     var detail: LocalizedStringResource {
         switch self {
-        case .movePointer: "The pointer goes to your finger and follows it."
+        case .movePointer: "This is a demo Mac. The pointer goes to your finger and follows it."
         case .scroll: "Up, down or sideways. This scrolls the window below your fingers."
         case .click: "To drag, hold one finger, then slide."
         case .rightClick: "You can also hold one finger, then lift it."
         case .openKeyboard: "Tap the keyboard button. The keyboard also opens when you tap a text field."
-        case .type: "In this practice, the Mac does not get the key."
+        case .type: "What you type appears in the note."
         case .slideOverKeys: "The keyboard is also a trackpad. Two fingers scroll. Click and Right are the mouse buttons."
-        case .finished: "To see this again, open Shortcuts > Practice Gestures."
+        case .finished: "To practice again, tap the gear and open the demo Mac."
         }
     }
 }

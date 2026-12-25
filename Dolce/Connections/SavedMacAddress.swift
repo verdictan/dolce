@@ -7,6 +7,7 @@ extension SavedMac {
         case host(String, port: UInt16)
 
         static let standardPort: UInt16 = 5900
+        static let sshPort: UInt16 = 22
 
         var endpoint: NWEndpoint {
             switch self {
@@ -14,6 +15,14 @@ extension SavedMac {
                 .service(name: name, type: type, domain: domain, interface: nil)
             case .host(let host, let port):
                 .hostPort(host: NWEndpoint.Host(host), port: NWEndpoint.Port(integerLiteral: port))
+            }
+        }
+
+        /// A Mac shows its Remote Login in the network with the same name.
+        func sshEndpoint(port: UInt16) -> NWEndpoint {
+            switch self {
+            case .bonjour(let name, _, let domain): .service(name: name, type: "_ssh._tcp", domain: domain, interface: nil)
+            case .host(let host, _): .hostPort(host: NWEndpoint.Host(host), port: NWEndpoint.Port(integerLiteral: port))
             }
         }
 

@@ -21,6 +21,22 @@ final class MediaSocketTests: XCTestCase {
         XCTAssertEqual(buffer[0], 3)
     }
 
+    func testTwoMacsUseTheSamePort() throws {
+        let port = try MediaPeer().port
+        let buffer = UnsafeMutableRawBufferPointer.allocate(byteCount: 16, alignment: 1)
+        defer { buffer.deallocate() }
+        let first = try MediaSocket(host: .ipv4(.loopback), port: port, receiveBuffer: 65_536)
+        let second = try MediaSocket(host: .ipv6(.loopback), port: port, receiveBuffer: 65_536)
+        for (socket, other, value) in [(second, first, UInt8(3)), (first, second, UInt8(4))] {
+            socket.send(Data([value]))
+            var poller = pollfd(fd: socket.descriptor, events: Int16(POLLIN), revents: 0)
+            XCTAssertEqual(poll(&poller, 1, 10_000), 1)
+            XCTAssertEqual(socket.receive(into: buffer), 1)
+            XCTAssertEqual(buffer[0], value)
+            XCTAssertNil(other.receive(into: buffer))
+        }
+    }
+
     func testFailures() {
         assertThrows(.unreachable("The network did not give an IP address.")) {
             try MediaSocket(host: .name("mac.local", nil), port: 5900, receiveBuffer: 1)

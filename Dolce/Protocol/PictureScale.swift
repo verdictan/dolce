@@ -1,6 +1,5 @@
 import Foundation
 
-
 /// The Mac can make its picture smaller before it sends it. Thus, the network carries only the pixels that the device can show.
 struct PictureScale {
     private static let smallest = 0.5

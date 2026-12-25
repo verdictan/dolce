@@ -6,6 +6,7 @@ import Synchronization
 /// Only the protocol thread uses the decoder state. You can call the send functions from all threads.
 final class RFBClient: RemoteClient, @unchecked Sendable {
     private static let connectTimeout: TimeInterval = 15
+    static let answerTimeout: TimeInterval = 15
     private static let maximumMessageLength = 64 << 20
     private static let corner = PixelRectangle(x: 0, y: 0, width: 16, height: 16)
 
@@ -27,10 +28,10 @@ final class RFBClient: RemoteClient, @unchecked Sendable {
     private let makesDisplays = Mutex(false)
 
     init(
-        endpoint: NWEndpoint, credentials: Credentials, visiblePixels: CGSize,
+        transport: any Transport, credentials: Credentials, visiblePixels: CGSize, answerTimeout: TimeInterval = RFBClient.answerTimeout,
         onEvent: @escaping @Sendable (RFBEvent) -> Void
     ) {
-        stream = ByteStream(endpoint: endpoint)
+        stream = ByteStream(transport: transport, answerTimeout: answerTimeout)
         self.credentials = credentials
         self.visiblePixels = visiblePixels
         self.onEvent = onEvent
@@ -69,6 +70,24 @@ final class RFBClient: RemoteClient, @unchecked Sendable {
         stream.send(display.configurationMessage(refreshRate: Self.displayRefreshRate))
     }
 
+    /// The display list changes how the Mac tells its size. Thus, Dolce asks for the list only one time.
+    func requestDisplays() {
+        guard acceptsInput.withLock({ $0 }), makesDisplays.withLock({ $0 }) else { return }
+        stream.send(ClientMessage.encodings(Encoding.withDisplays))
+        stream.send(ClientMessage.updateRequest(Self.corner))
+    }
+
+    func selectDisplay(_ id: MacDisplay.ID?) {
+        guard acceptsInput.withLock({ $0 }), makesDisplays.withLock({ $0 }) else { return }
+        stream.send(AppleMessage.selectDisplay(id))
+        let screen = scale.withLock {
+            PixelRectangle(
+                x: 0, y: 0, width: Int(Double($0.desktop.width) * $0.current), height: Int(Double($0.desktop.height) * $0.current)
+            )
+        }
+        stream.send(ClientMessage.updateRequest(screen))
+    }
+
     func setPictureScale(_ wanted: Double) {
         guard acceptsInput.withLock({ $0 }), let message = scale.withLock({ $0.change(to: wanted) }) else { return }
         stream.send(message)
@@ -92,7 +111,7 @@ final class RFBClient: RemoteClient, @unchecked Sendable {
         stream.send(AppleMessage.controlMode)
         stream.send(AppleMessage.watchPasteboard)
         stream.send(ClientMessage.bgra32PixelFormat)
-        stream.send(ClientMessage.encodings(Encoding.allCases))
+        stream.send(ClientMessage.encodings(Encoding.usual))
         let reduction = scale.withLock {
             $0 = PictureScale(width: server.width, height: server.height)
             return $0.fit(width: visiblePixels.width, height: visiblePixels.height)
@@ -144,6 +163,14 @@ final class RFBClient: RemoteClient, @unchecked Sendable {
                     from: stream, hotspot: (rectangle.x, rectangle.y), width: rectangle.width, height: rectangle.height
                 )
                 if let shape { onEvent(.cursorShape(shape)) }
+            case .displayInfo:
+                try stream.skip(8)
+                try stream.skip(Int(try stream.readUInt16()) * 28)
+            case .displayLayout:
+                let layout = try DisplayLayout(try stream.readBytes(Int(try stream.readUInt16())))
+                stream.send(ClientMessage.encodings(Encoding.usual))
+                startUpdates(of: store)
+                onEvent(.displays(layout.displays))
             case .cursorShape:
                 try decodeCursor(rectangle)
             case .cursorPosition:
@@ -169,6 +196,7 @@ final class RFBClient: RemoteClient, @unchecked Sendable {
         if case .desktopReplaced = eventForFirstFrame, pixelsBeforeReplacement > 0 { return }
         if let event = eventForFirstFrame {
             eventForFirstFrame = nil
+            stream.answerTimeout = nil
             onEvent(event)
         }
         onEvent(.framePresented)

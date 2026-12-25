@@ -291,7 +291,7 @@ final class RemoteDisplayViewTests: XCTestCase {
 
     func testThePractice() {
         let (pan, tap) = (FakePan(), FakeTap())
-        session.repeatGestureLessons()
+        session.startGestureLessons()
         pan.delta = CGPoint(x: 70, y: 0)
         call("handleSlide", pan)
         XCTAssertEqual(session.gestureLesson, .scroll)
@@ -304,7 +304,7 @@ final class RemoteDisplayViewTests: XCTestCase {
         call("handleTap", tap)
         call("handleSecondaryTap", tap)
         XCTAssertEqual(session.gestureLesson, .openKeyboard)
-        XCTAssertEqual(buttons().filter { $0 != 0 }, [], "The practice clicks stay on this device")
+        XCTAssertEqual(buttons().filter { $0 != 0 }.count, 3, "The practice clicks work")
     }
 
     func testScroll() {
@@ -553,5 +553,40 @@ final class RemoteDisplayViewTests: XCTestCase {
         session.movePointer(to: CGPoint(x: 150, y: 50))
         fixture.post(.desktopReplaced(try FrameStore(width: 50, height: 40)))
         assertPointer(37.5, 20)
+    }
+}
+
+@MainActor
+final class ExternalDisplayTests: XCTestCase {
+    func testTheMacFillsTheExternalScreen() throws {
+        let fixture = SessionFixture(usesHighPerformance: true)
+        let (screen, external) = (Screen(), Screen(size: CGSize(width: 960, height: 540)))
+        let view = RemoteDisplayView(session: fixture.session)
+        view.frame = screen.window.bounds
+        screen.window.addSubview(view)
+        screen.window.makeKeyAndVisible()
+        waitUntil { fixture.allClients.count == 1 }
+        try fixture.connect(width: 200, height: 100)
+        let picture = ExternalDisplayView(frame: external.window.bounds)
+        external.window.addSubview(picture)
+        ExternalDisplay.shared.connect(picture)
+        defer {
+            ExternalDisplay.shared.disconnect()
+            view.removeFromSuperview()
+            [screen, external].forEach { $0.close() }
+            fixture.close()
+        }
+        picture.layoutIfNeeded()
+        view.layoutIfNeeded()
+        XCTAssertTrue(picture.session === fixture.session)
+        XCTAssertFalse(external.window.isHidden)
+        fixture.timing.wake()
+        waitUntil {
+            fixture.timing.wake()
+            return fixture.client.displays.last == VirtualDisplay(filling: picture.pixels)
+        }
+        view.removeFromSuperview()
+        XCTAssertNil(picture.session)
+        XCTAssertTrue(external.window.isHidden, "iOS mirrors the device again")
     }
 }

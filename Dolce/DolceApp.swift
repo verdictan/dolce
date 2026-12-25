@@ -3,6 +3,7 @@ import SwiftUI
 
 @main
 struct DolceApp: App {
+    @UIApplicationDelegateAdaptor private var delegate: AppDelegate
     @State private var store = MacStore()
 
     init() {
@@ -12,6 +13,6 @@ struct DolceApp: App {
     }
 
     var body: some Scene {
-        WindowGroup { MacsView(store: store) }
+        WindowGroup(for: SavedMac.ID.self) { mac in MacsView(store: store, startMac: mac) }
     }
 }

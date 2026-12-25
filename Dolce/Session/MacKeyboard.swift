@@ -3,6 +3,7 @@ import SwiftUI
 struct MacKeyboard: UIViewRepresentable {
     let session: RemoteSession
     let halves: SessionLayout.KeyboardHalves?
+    let letters: LetterLayout
     /// A change of the sticky keys draws the keyboard again.
     let stickyModifiers: Set<ModifierKey>
 

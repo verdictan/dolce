@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct MacEditor: View {
-    private enum Field { case host, port, name, username, password }
+    private enum Field { case host, port, sshPort, name, username, password }
 
     private static let maximumWidth: CGFloat = 560
     private static let portWidth: CGFloat = 96
@@ -47,6 +47,7 @@ struct MacEditor: View {
                         }
                     }
                     accountFields
+                    encryption
                     if draft.isSaved { deleteButton }
                 }
                 .padding(.horizontal, 32)
@@ -110,9 +111,7 @@ struct MacEditor: View {
                 }
                 .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : Self.portWidth)
             }
-            if !draft.isPortValid {
-                Text("The port must be a number from 1 to 65535.").font(.subheadline).foregroundStyle(.red)
-            }
+            if !draft.isPortValid { portWarning }
         }
     }
 
@@ -135,6 +134,25 @@ struct MacEditor: View {
         }
     }
 
+    private var encryption: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Toggle("Encrypt Standard Mode", isOn: $draft.usesSSH.animation())
+            Text("Standard mode then goes through SSH. On the Mac, open System Settings > General > Sharing. Then turn on Remote Login.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            if draft.usesSSH, draft.discovered == nil {
+                field("SSH Port", .sshPort) {
+                    TextField("SSH Port", text: $draft.sshPort).keyboardType(.numberPad).focused($focus, equals: .sshPort)
+                }
+                if !draft.isSSHPortValid { portWarning }
+            }
+        }
+    }
+
+    private var portWarning: some View {
+        Text("The port must be a number from 1 to 65535.").font(.subheadline).foregroundStyle(.red)
+    }
+
     private var modeTabs: some View {
         VStack(alignment: .leading, spacing: 12) {
             Picker("Mode", selection: $draft.usesHighPerformance) {
@@ -147,7 +165,7 @@ struct MacEditor: View {
                 if draft.usesHighPerformance {
                     Text("Smooth video, sound and full encryption. The Mac screen goes blank. If this mode is not available, Dolce uses Standard.")
                 } else {
-                    Text("The Mac screen goes blank when the Dolce keyboard opens. With a hardware keyboard, it stays on. Movement is much slower, and there is no sound. Only the login is encrypted. On other networks, use a VPN.")
+                    Text("The Mac screen goes blank when the Dolce keyboard opens. With a hardware keyboard, it stays on. Movement is much slower, and there is no sound. Only the login is encrypted, but you can encrypt all data below.")
                 }
             }
             .font(.subheadline)

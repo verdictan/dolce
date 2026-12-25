@@ -1,8 +1,0 @@
-1.1
-- Type, point, scroll and click with the new Dolce keyboard. Slide over the keys to move the pointer.
-- The pointer goes to your finger on the picture. Slide two fingers to scroll in all directions.
-- The Mac changes the shape of its screen to fill your device.
-- Short practice steps show the gestures and the keyboard.
-- Use Apple Pencil to point, click and scroll.
-- The video adapts to the speed of your network, and Dolce connects again when the network returns.
-- Connection Details shows the speed and the quality of your session.

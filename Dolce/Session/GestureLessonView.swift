@@ -3,6 +3,7 @@ import SwiftUI
 struct GestureLessonCard: View {
     let lesson: GestureLesson
     let session: RemoteSession
+    let close: () -> Void
 
     var body: some View {
         VStack(spacing: 6) {
@@ -12,19 +13,24 @@ struct GestureLessonCard: View {
             }
             Text(lesson.title).font(.headline)
             Text(lesson.detail).font(.subheadline).foregroundStyle(.secondary)
-            if lesson != .finished {
-                Button("Skip", action: session.endGestureLessons)
-                    .buttonStyle(.borderless)
-                    .frame(minWidth: 60, minHeight: 44)
+            if lesson == .finished {
+                Button("Go to Your Macs", action: close).buttonStyle(.glassProminent).controlSize(.large).padding(.top, 8)
+                smallButton("Keep Practicing", action: session.endGestureLessons)
+            } else {
+                smallButton("Skip", action: session.skipGestureLessons)
             }
         }
         .multilineTextAlignment(.center)
         .padding(.horizontal, 24)
         .padding(.top, 14)
-        .padding(.bottom, lesson == .finished ? 14 : 4)
+        .padding(.bottom, 4)
         .frame(maxWidth: 360)
         .glassEffect(.regular.tint(.black.opacity(0.7)), in: .rect(cornerRadius: 20))
         .padding(.horizontal)
+    }
+
+    private func smallButton(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Button(title, action: action).buttonStyle(.borderless).frame(minWidth: 60, minHeight: 44)
     }
 }
 

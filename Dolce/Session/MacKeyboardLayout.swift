@@ -53,7 +53,10 @@ struct MacKeyboardLayout {
 
     let places: [Place]
 
-    init(size: CGSize, halves: SessionLayout.KeyboardHalves? = nil, showsSymbols: Bool, isShifted: Bool) {
+    init(
+        size: CGSize, halves: SessionLayout.KeyboardHalves? = nil, letters: LetterLayout = .qwerty, showsSymbols: Bool, isShifted: Bool
+    ) {
+        let letters = letters.rows
         func characters(_ text: String) -> Row {
             text.map { character in
                 let shown = isShifted ? Self.shifted[character] ?? Character(character.uppercased()) : character
@@ -71,25 +74,27 @@ struct MacKeyboardLayout {
         if let halves {
             let leftRows = [
                 commands,
-                characters(showsSymbols ? "12345" : "qwert"),
-                characters(showsSymbols ? "-=[]\\" : "asdfg"),
-                [(.shift, 1)] + characters(showsSymbols ? "`/?@" : "zxcv"),
+                characters(showsSymbols ? "12345" : letters[0].left),
+                characters(showsSymbols ? "-=[]\\" : letters[1].left),
+                [(.shift, 1)] + characters(showsSymbols ? "`/?@" : letters[2].left),
                 [(.leftButton, 1.5), (.symbols, 1.2), (.space, 2.3)],
             ]
             let rightRows = [
                 arrows,
-                characters(showsSymbols ? "67890" : "yuiop"),
-                characters(showsSymbols ? ";',." : "hjkl") + special(Keysym.returnKey, "return"),
-                characters(showsSymbols ? "!#$" : "bnm") + special(Keysym.backspace, "delete.left", 2),
+                characters(showsSymbols ? "67890" : letters[0].right),
+                characters(showsSymbols ? ";',." : letters[1].right) + special(Keysym.returnKey, "return"),
+                characters(showsSymbols ? "!#$" : letters[2].right) + special(Keysym.backspace, "delete.left", 2),
                 [(.space, 3.5), (.rightButton, 1.5)],
             ]
             places = Self.places(leftRows, in: halves.left) + Self.places(rightRows, in: halves.right)
         } else {
+            let middle = characters(letters[1].all)
+            let inset: Row = middle.count < letters[0].all.count ? [(nil, 0.5)] : []
             places = Self.places([
                 commands + arrows,
-                characters(showsSymbols ? "1234567890" : "qwertyuiop"),
-                showsSymbols ? characters("-=[]\\;',./") : [(nil, 0.5)] + characters("asdfghjkl") + [(nil, 0.5)],
-                [(.shift, 1.5)] + characters(showsSymbols ? "`!?@#$&" : "zxcvbnm") + special(Keysym.backspace, "delete.left", 1.5),
+                characters(showsSymbols ? "1234567890" : letters[0].all),
+                showsSymbols ? characters("-=[]\\;',./") : inset + middle + inset,
+                [(.shift, 1.5)] + characters(showsSymbols ? "`!?@#$&" : letters[2].all) + special(Keysym.backspace, "delete.left", 1.5),
                 [(.leftButton, 1.6), (.symbols, 1.3), (.space, 4.2)] + special(Keysym.returnKey, "return", 1.3) + [(.rightButton, 1.6)],
             ], in: CGRect(origin: .zero, size: size))
         }
@@ -114,7 +119,9 @@ struct MacKeyboardLayout {
         return places
     }
 
-    func key(at point: CGPoint) -> MacKey? {
-        places.first { $0.frame.insetBy(dx: -Self.gap / 2, dy: -Self.gap / 2).contains(point) }?.key
+    func place(at point: CGPoint) -> Place? {
+        places.first { $0.frame.insetBy(dx: -Self.gap / 2, dy: -Self.gap / 2).contains(point) }
     }
+
+    func key(at point: CGPoint) -> MacKey? { place(at: point)?.key }
 }

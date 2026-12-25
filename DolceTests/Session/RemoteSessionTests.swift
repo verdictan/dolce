@@ -16,8 +16,8 @@ final class RemoteSessionTests: XCTestCase {
         (screen, fixture, view) = (nil, nil, nil)
     }
 
-    private func start(usesHighPerformance: Bool = false) {
-        fixture = SessionFixture(usesHighPerformance: usesHighPerformance)
+    private func start(usesHighPerformance: Bool = false, sshPort: UInt16? = nil) {
+        fixture = SessionFixture(usesHighPerformance: usesHighPerformance, sshPort: sshPort)
         screen = Screen()
         view = RemoteDisplayView(session: fixture.session)
         view.frame = screen.window.bounds
@@ -105,6 +105,31 @@ final class RemoteSessionTests: XCTestCase {
         XCTAssertTrue(session.isStandardFallback)
     }
 
+    func testTheSessionTrustsTheFirstIdentity() {
+        start(sshPort: 22)
+        XCTAssertEqual(client.request.sshEndpoint, .hostPort(host: "127.0.0.1", port: 22))
+        XCTAssertNil(client.request.identity)
+        fixture.post(.identified(MacIdentity(key: "ssh-ed25519 AAAA")))
+        client.request.onEvent(.ended(RFBError.identityChanged))
+        waitUntil { session.hasNewIdentity }
+        XCTAssertTrue(session.phase.isFailed)
+        session.connect()
+        XCTAssertFalse(session.hasNewIdentity)
+        XCTAssertEqual(client.request.identity?.key, "ssh-ed25519 AAAA")
+        session.trustNewIdentity()
+        XCTAssertNil(client.request.identity)
+    }
+
+    func testALongSessionCountsForARating() throws {
+        start()
+        try fixture.connect()
+        session.finish()
+        XCTAssertEqual(fixture.storage.defaults.integer(forKey: "goodSessions"), 0)
+        fixture.timing.advance(RatingRequest.minimumDuration)
+        session.finish()
+        XCTAssertEqual(fixture.storage.defaults.integer(forKey: "goodSessions"), 1)
+    }
+
     func testLostVideoReconnects() throws {
         start(usesHighPerformance: true)
         try fixture.connect()
@@ -112,6 +137,27 @@ final class RemoteSessionTests: XCTestCase {
         waitUntil { fixture.allClients.count == 2 }
         XCTAssertEqual(session.phase, .reconnecting)
         XCTAssertTrue(client.request.usesHighPerformance)
+    }
+
+    func testAKnownMacGetsTimeToWake() {
+        var lifecycle = ConnectionLifecycle(usesHighPerformance: true, isKnownMac: true)
+        for _ in 1...2 {
+            XCTAssertEqual(lifecycle.end(with: RFBError.timedOut), .retryLater)
+            XCTAssertEqual(lifecycle.wait, .sleepingMac)
+        }
+        XCTAssertEqual(lifecycle.end(with: RFBError.timedOut), .fail)
+        lifecycle.open()
+        XCTAssertEqual(lifecycle.end(with: RFBError.screenSharingOff), .fail, "This Mac is awake")
+    }
+
+    func testASessionKnowsItsMacFromAnEarlierConnection() throws {
+        start()
+        try fixture.connect()
+        let next = RemoteSession(
+            mac: session.mac, password: "", pictures: fixture.storage.pictures, defaults: fixture.storage.defaults
+        )
+        var lifecycle = next.lifecycle
+        XCTAssertEqual(lifecycle.end(with: RFBError.timedOut), .retryLater)
     }
 
     func testEachReconnectionGetsAllItsRetries() {
@@ -289,6 +335,44 @@ final class RemoteSessionTests: XCTestCase {
         session.toggleSticky(.option)
         XCTAssertEqual(session.stickyModifiers, [])
         XCTAssertEqual(client.take(), [key(0xFFE7, true), key(0xFFE7, false)])
+    }
+
+    func testViewOnlySendsNothing() throws {
+        start()
+        try fixture.connect()
+        session.setKey(Keysym.c, isDown: true)
+        session.setButtons(.left)
+        _ = fixture.client.take()
+        session.setViewOnly(true)
+        XCTAssertEqual(fixture.client.take().count, 2, "The key and the button go up first")
+        session.press(Keysym.c)
+        session.movePointer(to: .zero)
+        session.click(.left)
+        session.scroll(by: CGPoint(x: 9, y: 9), phase: .changed)
+        session.paste()
+        session.copyFiles()
+        session.drop([NSItemProvider()], at: .zero)
+        XCTAssertEqual(fixture.client.take(), [])
+        session.setViewOnly(false)
+        session.click(.left)
+        XCTAssertEqual(fixture.client.take().count, 2)
+    }
+
+    func testADropClicksAndSendsTheFiles() throws {
+        start()
+        try fixture.connect()
+        let file = fixture.storage.directory.appending(path: "Plan.pdf")
+        try FileManager.default.createDirectory(at: fixture.storage.directory, withIntermediateDirectories: true)
+        try Data("plan".utf8).write(to: file)
+        let provider = try XCTUnwrap(NSItemProvider(contentsOf: file))
+        provider.suggestedName = "Plan"
+        XCTAssertTrue(provider.isDroppable)
+        session.drop([provider], at: CGPoint(x: 7, y: 8))
+        XCTAssertEqual(Array(fixture.client.messages.prefix(3)), [
+            ClientMessage.pointer(x: 7, y: 8, buttons: []), ClientMessage.pointer(x: 7, y: 8, buttons: .left),
+            ClientMessage.pointer(x: 7, y: 8, buttons: []),
+        ])
+        waitUntil { fixture.client.messages.contains { $0.range(of: Data("Plan.pdf".utf8)) != nil } }
     }
 
     func testDisconnectReleasesTheKeys() {

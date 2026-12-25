@@ -1,7 +1,7 @@
 import UIKit
 
 /// The Mac server reads the Alt keysym as Command and the Meta keysym as Option.
-enum ModifierKey: CaseIterable, Identifiable {
+enum ModifierKey: String, Codable, CaseIterable, Identifiable {
     case command, option, control, shift
 
     var id: Self { self }

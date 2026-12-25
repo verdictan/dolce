@@ -6,6 +6,14 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		D01CE0000000000000000040 /* DolceWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = D01CE0000000000000000041 /* DolceWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		D01CE0000000000000000071 /* NIOCore in Frameworks */ = {isa = PBXBuildFile; productRef = D01CE0000000000000000061 /* NIOCore */; };
+		D01CE0000000000000000072 /* NIOFoundationCompat in Frameworks */ = {isa = PBXBuildFile; productRef = D01CE0000000000000000062 /* NIOFoundationCompat */; };
+		D01CE0000000000000000074 /* NIOSSH in Frameworks */ = {isa = PBXBuildFile; productRef = D01CE0000000000000000064 /* NIOSSH */; };
+		D01CE0000000000000000076 /* NIOTransportServices in Frameworks */ = {isa = PBXBuildFile; productRef = D01CE0000000000000000066 /* NIOTransportServices */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		D01CE0000000000000000020 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -14,13 +22,35 @@
 			remoteGlobalIDString = D01CE000000000000000000B;
 			remoteInfo = Dolce;
 		};
+		D01CE0000000000000000042 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D01CE000000000000000000C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D01CE0000000000000000043;
+			remoteInfo = DolceWidgets;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		D01CE0000000000000000044 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				D01CE0000000000000000040 /* DolceWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		D01CE0000000000000000001 /* Dolce.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Dolce.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		D01CE0000000000000000002 /* Dolce.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Dolce.xcconfig; sourceTree = "<group>"; };
 		D01CE0000000000000000003 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		D01CE0000000000000000013 /* DolceTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DolceTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		D01CE0000000000000000041 /* DolceWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = DolceWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -34,6 +64,16 @@
 			path = DolceTests;
 			sourceTree = "<group>";
 		};
+		D01CE0000000000000000045 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		D01CE0000000000000000046 /* DolceWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = DolceWidgets;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -41,10 +81,21 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				D01CE0000000000000000071 /* NIOCore in Frameworks */,
+				D01CE0000000000000000072 /* NIOFoundationCompat in Frameworks */,
+				D01CE0000000000000000074 /* NIOSSH in Frameworks */,
+				D01CE0000000000000000076 /* NIOTransportServices in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		D01CE0000000000000000015 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D01CE0000000000000000047 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -58,6 +109,8 @@
 			isa = PBXGroup;
 			children = (
 				D01CE0000000000000000004 /* Dolce */,
+				D01CE0000000000000000045 /* Shared */,
+				D01CE0000000000000000046 /* DolceWidgets */,
 				D01CE0000000000000000014 /* DolceTests */,
 				D01CE0000000000000000009 /* Config */,
 				D01CE000000000000000000A /* Products */,
@@ -78,6 +131,7 @@
 			children = (
 				D01CE0000000000000000001 /* Dolce.app */,
 				D01CE0000000000000000013 /* DolceTests.xctest */,
+				D01CE0000000000000000041 /* DolceWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -92,15 +146,24 @@
 				D01CE0000000000000000006 /* Sources */,
 				D01CE0000000000000000005 /* Frameworks */,
 				D01CE0000000000000000007 /* Resources */,
+				D01CE0000000000000000044 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				D01CE000000000000000004A /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				D01CE0000000000000000004 /* Dolce */,
+				D01CE0000000000000000045 /* Shared */,
 			);
 			name = Dolce;
+			packageProductDependencies = (
+				D01CE0000000000000000061 /* NIOCore */,
+				D01CE0000000000000000062 /* NIOFoundationCompat */,
+				D01CE0000000000000000064 /* NIOSSH */,
+				D01CE0000000000000000066 /* NIOTransportServices */,
+			);
 			productName = Dolce;
 			productReference = D01CE0000000000000000001 /* Dolce.app */;
 			productType = "com.apple.product-type.application";
@@ -126,6 +189,27 @@
 			productReference = D01CE0000000000000000013 /* DolceTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		D01CE0000000000000000043 /* DolceWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D01CE000000000000000004B /* Build configuration list for PBXNativeTarget "DolceWidgets" */;
+			buildPhases = (
+				D01CE0000000000000000049 /* Sources */,
+				D01CE0000000000000000047 /* Frameworks */,
+				D01CE0000000000000000048 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				D01CE0000000000000000045 /* Shared */,
+				D01CE0000000000000000046 /* DolceWidgets */,
+			);
+			name = DolceWidgets;
+			productName = DolceWidgets;
+			productReference = D01CE0000000000000000041 /* DolceWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -141,8 +225,18 @@
 			knownRegions = (
 				en,
 				Base,
+				es,
+				fr,
+				de,
+				ja,
+				"zh-Hans",
 			);
 			mainGroup = D01CE0000000000000000008;
+			packageReferences = (
+				D01CE0000000000000000060 /* XCRemoteSwiftPackageReference "swift-nio" */,
+				D01CE0000000000000000063 /* XCRemoteSwiftPackageReference "swift-nio-ssh" */,
+				D01CE0000000000000000065 /* XCRemoteSwiftPackageReference "swift-nio-transport-services" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = D01CE000000000000000000A /* Products */;
 			projectDirPath = "";
@@ -150,6 +244,7 @@
 			targets = (
 				D01CE000000000000000000B /* Dolce */,
 				D01CE0000000000000000018 /* DolceTests */,
+				D01CE0000000000000000043 /* DolceWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -163,6 +258,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		D01CE0000000000000000016 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D01CE0000000000000000048 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -186,6 +288,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		D01CE0000000000000000049 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -193,6 +302,11 @@
 			isa = PBXTargetDependency;
 			target = D01CE000000000000000000B /* Dolce */;
 			targetProxy = D01CE0000000000000000020 /* PBXContainerItemProxy */;
+		};
+		D01CE000000000000000004A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = D01CE0000000000000000043 /* DolceWidgets */;
+			targetProxy = D01CE0000000000000000042 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -234,11 +348,13 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/Dolce.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "Dolce confirms that it is you before it connects to a Mac.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -259,11 +375,13 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/Dolce.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "Dolce confirms that it is you before it connects to a Mac.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -306,6 +424,58 @@
 			};
 			name = Release;
 		};
+		D01CE000000000000000004C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = D01CE0000000000000000002 /* Dolce.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/DolceWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Widgets-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Dolce;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_ID).widgets";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		D01CE000000000000000004D /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = D01CE0000000000000000002 /* Dolce.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/DolceWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Widgets-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Dolce;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_ID).widgets";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -336,7 +506,66 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		D01CE000000000000000004B /* Build configuration list for PBXNativeTarget "DolceWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D01CE000000000000000004C /* Debug */,
+				D01CE000000000000000004D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		D01CE0000000000000000060 /* XCRemoteSwiftPackageReference "swift-nio" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/apple/swift-nio.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.106.0;
+			};
+		};
+		D01CE0000000000000000063 /* XCRemoteSwiftPackageReference "swift-nio-ssh" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/apple/swift-nio-ssh.git";
+			requirement = {
+				kind = upToNextMinorVersion;
+				minimumVersion = 0.9.1;
+			};
+		};
+		D01CE0000000000000000065 /* XCRemoteSwiftPackageReference "swift-nio-transport-services" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/apple/swift-nio-transport-services.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.28.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		D01CE0000000000000000061 /* NIOCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = D01CE0000000000000000060 /* XCRemoteSwiftPackageReference "swift-nio" */;
+			productName = NIOCore;
+		};
+		D01CE0000000000000000062 /* NIOFoundationCompat */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = D01CE0000000000000000060 /* XCRemoteSwiftPackageReference "swift-nio" */;
+			productName = NIOFoundationCompat;
+		};
+		D01CE0000000000000000064 /* NIOSSH */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = D01CE0000000000000000063 /* XCRemoteSwiftPackageReference "swift-nio-ssh" */;
+			productName = NIOSSH;
+		};
+		D01CE0000000000000000066 /* NIOTransportServices */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = D01CE0000000000000000065 /* XCRemoteSwiftPackageReference "swift-nio-transport-services" */;
+			productName = NIOTransportServices;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = D01CE000000000000000000C /* Project object */;
 }

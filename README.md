@@ -19,6 +19,15 @@ Dolce connects to Screen Sharing, which is part of macOS. You do not install any
 
 Next time, tap the picture of the Mac to connect. To change or delete a Mac, tap **Edit**.
 
+You can also connect without the first screen:
+
+- Hold the Dolce icon and select the Mac.
+- Say "Connect to Studio with Dolce" to Siri. Use the name of your Mac.
+- Use the **Connect to Mac** action in Spotlight or in the Shortcuts app.
+- Add the Dolce widget to the Home Screen or the Lock Screen, or the Dolce button to Control Center. Then select the Mac.
+
+If the Mac is in sleep, Dolce tries to connect again two times, because a connection can wake a Mac. On the Mac, turn on **Wake for network access** in the Energy or Battery settings. Dolce does this only for a Mac that it connected to before.
+
 ## Control the Mac
 
 Touch the picture to control the Mac directly. The pointer goes to your finger and follows it.
@@ -44,16 +53,41 @@ The Dolce keyboard is also a trackpad. It opens at the start of a session if no 
 | Scroll in all directions | Slide two fingers |
 | Click | Tap **Click** or **Right** |
 | Drag an object | Hold **Click** and slide a different finger |
+| Type an accent, such as é | Hold the letter, slide to the accent and lift the finger |
 
-The first time, Dolce shows the gestures and the keyboard step by step. To practice them again, open **Shortcuts > Practice Gestures**.
+The letters follow the language of your device: QWERTY, AZERTY, QWERTZ or Spanish. To use other places, open **Shortcuts > Keyboard Layout**, or tap the gear on the first screen.
 
-To see all gestures in the app, tap **?** on the first screen.
+The first launch opens a demo Mac and shows the gestures and the keyboard step by step. To practice again, tap the gear on the first screen and then **Open the Demo Mac**.
+
+To see all gestures in the app, tap the gear on the first screen.
 
 To see how well a session works, open **Shortcuts > Connection Details**. It shows the mode, the network, the time to the first picture, the frames per second, the picture delay, the time from a key to the next picture and, in High Performance mode, the video rate and the lost packets.
 
 On an iPad, Apple Pencil draws and drags on the picture as soon as it touches the screen, and Dolce ignores your hand while you draw. If your iPad supports hover, the pointer follows the tip above the screen. To right-click, squeeze Apple Pencil Pro. For a Pencil with double tap, turn on **Shortcuts > Double-Tap Pencil to Right-Click**. Dolce obeys the Apple Pencil settings of iPadOS that turn off these actions. It does not send pressure, tilt or barrel roll to the Mac.
 
 You can also use a hardware keyboard on an iPhone or iPad, and a mouse or trackpad on an iPad. When you connect a hardware keyboard, the Dolce keyboard closes. If iOS or iPadOS keeps a keyboard shortcut for itself, such as Command-Space, use **Shortcuts**.
+
+### Your own shortcuts
+
+To save a key combination, such as Shift-Command-4, open **Shortcuts > My Shortcuts**. It then appears in the **Shortcuts** menu.
+
+If you type the name of a Mac app, the shortcut appears in **Shortcuts > App Shortcuts** with the other shortcuts of that app. Dolce has shortcuts for the Finder, Safari, Xcode, Final Cut Pro, Keynote and Terminal.
+
+### View only
+
+To watch the Mac without control, open **Shortcuts > View Only**. Dolce then sends no keys, clicks or pointer movements. You can still zoom. To control the Mac again, tap the eye button.
+
+### Two Macs on an iPad
+
+On the first screen, open the menu of a Mac and select **Connect in New Window**. Each window shows one Mac. Open a Mac in only one window, because a second connection can stop the first one.
+
+### External display
+
+Connect a display to your iPhone or iPad and start a session. The Mac fills the external display, and your device stays the trackpad and keyboard. If two windows show Macs, the external display shows the one that you opened last.
+
+### More than one display
+
+In Standard mode with a hardware keyboard, the Mac shows all its displays side by side. To see one display, open **Shortcuts > Choose Display**. When the Dolce keyboard changes the shape of the Mac screen, one virtual display contains all windows, and this item does not show.
 
 ### Copy and paste
 
@@ -62,7 +96,7 @@ Copy and paste work in both directions, for text, formatted text, images and fil
 - **From the Mac:** copy on the Mac as usual, with Command-C or **Shortcuts > Copy**. The content is then on your device.
 - **To the Mac:** copy in an app on your device. Then use Command-V or **Shortcuts > Paste**. If iOS asks, tap **Allow Paste**.
 - **Files from the Mac:** select them in the Finder and use **Shortcuts > Copy Files**. Then paste in an app on your device, such as Files. The Mac does not send files with a usual copy.
-- **Files to the Mac:** copy them in the Files app and paste in a Finder window. Dolce keeps a copy in `/private/tmp` on the Mac, and macOS deletes it later.
+- **Files to the Mac:** copy them in the Files app and paste in a Finder window. On an iPad, you can also drag them onto the picture of the Mac. Dolce clicks there and pastes them. Dolce keeps a copy in `/private/tmp` on the Mac, and macOS deletes it later.
 
 ## Modes
 
@@ -74,13 +108,15 @@ Dolce uses High Performance mode when it can. If not, it uses Standard mode and 
 | Works with | Macs with Apple silicon | All Macs with Screen Sharing |
 | Mac screen | Goes blank | Goes blank when the Dolce keyboard opens. With a hardware keyboard, it stays on |
 | Sound | Plays on your device | Plays on the Mac |
-| Encrypted | Login, screen, sound and input | **Login only** |
+| Encrypted | Login, screen, sound and input | **Login only**, or all data through SSH |
 
 In Standard mode, the Mac sends only the pixels that your device can show. If you zoom in, it sends more detail.
 
 To always use Standard mode, edit the Mac and select **Standard**.
 
 If the picture is slow, edit the Mac and select **High Performance**.
+
+If a Mac accepts the connection but sends nothing for 15 seconds, Dolce stops and tells you to turn Screen Sharing off and on again.
 
 If you go to a different app, Dolce keeps the connection for approximately 30 seconds. iOS does not let it stay longer. After that, Dolce connects again when you return.
 
@@ -89,9 +125,20 @@ High Performance mode needs UDP ports 5900 and 5901 open on your network. If the
 ## Security
 
 > [!WARNING]
-> Standard mode encrypts only the login. Other people on the network can read your screen and the keys that you press. If you do not control the network, use a VPN.
+> Without SSH, Standard mode encrypts only the login. Other people on the network can read your screen and the keys that you press. If you do not control the network, turn on SSH or use a VPN.
+
+To encrypt all data in Standard mode:
+
+1. On the Mac, open **System Settings > General > Sharing** and turn on **Remote Login**. Make sure that it allows access for your user.
+2. In Dolce, edit the Mac and turn on **Encrypt Standard Mode**.
+
+Dolce then logs in through SSH with the same user name and password. It saves the SSH key of the Mac at the first connection. If the key is different later, Dolce does not send the password and tells you.
 
 Dolce keeps your password in the Keychain of your device. It also saves the last picture of the Mac screen on your device. If you delete the Mac, Dolce deletes the picture.
+
+To protect your Macs, tap the gear on the first screen and turn on **Require Face ID or Passcode**. Dolce then asks before it connects to a Mac or shows its login.
+
+To see the same Macs on all your devices, turn on **Sync Macs with iCloud** on each device. iCloud gets the name, address and user name of each Mac. It does not get the passwords and the pictures, so each device asks for the password one time.
 
 Refer to [PRIVACY.md](PRIVACY.md) for more.
 
@@ -114,7 +161,7 @@ You need Xcode 27.
 
 2. Open `Dolce.xcodeproj`, select your device and run the `Dolce` scheme.
 
-If Xcode cannot sign the app, add `PRODUCT_BUNDLE_IDENTIFIER = your.bundle.id` to the same file. Use your own ID.
+If Xcode cannot sign the app, add `APP_ID = your.bundle.id` to the same file. Use your own ID. The app, the widget and their App Group use it.
 
 To run the unit tests, select an iPhone simulator and press Command-U.
 
@@ -151,7 +198,7 @@ Each push to `main` makes a build in Xcode Cloud and sends it to TestFlight. A v
 
 Apple accepts no build with the number of an approved version. Thus, each build compares `MARKETING_VERSION` with the approved versions in App Store Connect. If the number is not higher, the build uses the subsequent number: after the approval of `1.1`, the builds have version `1.2`. The number in the repository does not change.
 
-1. In `ci_scripts/WhatsNew.txt`, write the version of the TestFlight build on the first line and the changes below it.
+1. In each file of `ci_scripts/WhatsNew`, write the version of the TestFlight build on the first line and the changes below it. The App Store gets the file of its language, or `en.txt` if there is none.
 2. Push to `main` and test the build in TestFlight.
 3. Push the tag of that version, for example `v1.2`, on the same commit.
 

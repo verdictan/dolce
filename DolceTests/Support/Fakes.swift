@@ -1,30 +1,38 @@
 import Network
 import UIKit
 import XCTest
+import Synchronization
 @testable import Dolce
 
 final class FakeClient: RemoteClient, @unchecked Sendable {
     let request: ClientRequest
     private(set) var starts = 0
     private(set) var stops = 0
-    private(set) var messages: [Data] = []
+    private let sent = Mutex<[Data]>([])
+    var messages: [Data] { sent.withLock { $0 } }
     private(set) var displays: [VirtualDisplay] = []
+    private(set) var displayRequests = 0
+    private(set) var selectedDisplays: [MacDisplay.ID?] = []
 
     init(_ request: ClientRequest) { self.request = request }
 
     func start() { starts += 1 }
     func stop() { stops += 1 }
-    func send(_ message: Data) { messages.append(message) }
+    func send(_ message: Data) { sent.withLock { $0.append(message) } }
     func deliver(_ message: Data) async { send(message) }
     func setPictureScale(_ scale: Double) {}
     func setDisplay(_ display: VirtualDisplay) { displays.append(display) }
+    func requestDisplays() { displayRequests += 1 }
+    func selectDisplay(_ id: MacDisplay.ID?) { selectedDisplays.append(id) }
     func sendPointer(x: Int, y: Int, buttons: PointerButtons) { send(ClientMessage.pointer(x: x, y: y, buttons: buttons)) }
 
     var interface: NWInterface.InterfaceType? { nil }
 
     func take() -> [Data] {
-        defer { messages = [] }
-        return messages
+        sent.withLock { messages in
+            defer { messages = [] }
+            return messages
+        }
     }
 }
 
@@ -60,13 +68,13 @@ final class SessionFixture {
     var allClients: [FakeClient] { clientBox.clients }
     var client: FakeClient { clientBox.clients.last! }
 
-    init(usesHighPerformance: Bool = false, hasHardwareKeyboard: Bool = true) {
+    init(usesHighPerformance: Bool = false, hasHardwareKeyboard: Bool = true, sshPort: UInt16? = nil) {
         let box = Box()
         box.hasHardwareKeyboard = hasHardwareKeyboard
         clientBox = box
         let mac = SavedMac(
             id: UUID(), name: "Studio", address: .host("127.0.0.1", port: 5900), username: "ada",
-            usesHighPerformance: usesHighPerformance
+            usesHighPerformance: usesHighPerformance, sshPort: sshPort
         )
         session = RemoteSession(
             mac: mac, password: "secret", pictures: storage.pictures, defaults: storage.defaults, pasteboard: pasteboard,
@@ -102,6 +110,13 @@ final class SessionFixture {
     }
 }
 
+final class FakeCloud: CloudStore {
+    private(set) var dictionaryRepresentation: [String: Any] = [:]
+    func set(_ value: Any?, forKey key: String) { dictionaryRepresentation[key] = value }
+    func removeObject(forKey key: String) { dictionaryRepresentation[key] = nil }
+    func synchronize() -> Bool { true }
+}
+
 /// Settings, passwords and pictures that belong to one test.
 @MainActor
 final class Storage {
@@ -116,6 +131,7 @@ final class Storage {
     let directory: URL
     let pictures: MacPictures
     let vault = Vault()
+    let cloud = FakeCloud()
 
     init() {
         defaults = UserDefaults(suiteName: name)!
@@ -124,7 +140,7 @@ final class Storage {
     }
 
     func delete() {
-        defaults.removePersistentDomain(forName: name)
+        defaults.deleteSuite(named: name)
         try? FileManager.default.removeItem(at: directory)
     }
 
@@ -146,8 +162,17 @@ final class Storage {
                     vault.passwords = [:]
                 }
             ),
-            pictures: pictures
+            pictures: pictures, cloud: cloud
         )
+    }
+}
+
+extension UserDefaults {
+    /// The settings service of the simulator fails if too many files stay.
+    func deleteSuite(named name: String) {
+        removePersistentDomain(forName: name)
+        CFPreferencesAppSynchronize(name as CFString)
+        try? FileManager.default.removeItem(at: .libraryDirectory.appending(path: "Preferences/\(name).plist"))
     }
 }
 

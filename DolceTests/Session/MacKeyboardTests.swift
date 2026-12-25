@@ -171,6 +171,48 @@ final class MacKeyboardTests: XCTestCase {
         XCTAssertEqual(keys(), [])
     }
 
+    func testAHeldLetterOffersAccents() {
+        let finger = press(center(.character("e")))
+        RunLoop.main.run(until: .now + 0.5)
+        XCTAssertEqual(keys(), [])
+        slide(finger, by: CGPoint(x: 8, y: 0))
+        lift(finger)
+        XCTAssertEqual(keys(), stroke(0xE9), "One option to the right is é")
+        XCTAssertEqual(session.pointer, CGPoint(x: 100, y: 50))
+        let still = press(center(.character("e")))
+        RunLoop.main.run(until: .now + 0.5)
+        lift(still)
+        XCTAssertEqual(keys(), stroke(0x65))
+    }
+
+    func testAccentsFitInTheKeyboard() {
+        XCTAssertEqual(KeyAccents.variants(of: "S"), ["Ś", "Š"], "ß has no capital with one character")
+        let size = CGSize(width: 874, height: 402)
+        let halves = SessionLayout.keyboardHalves(in: size, insets: .zero)
+        for letters in LetterLayout.allCases {
+            for split in [nil, halves] {
+                let layout = MacKeyboardLayout(size: size, halves: split, letters: letters, showsSymbols: false, isShifted: false)
+                XCTAssertEqual(Set(layout.places.map(\.key)).count, layout.places.count - (split == nil ? 0 : 1), "Each letter has one key")
+                for place in layout.places {
+                    guard case .character(let character) = place.key else { continue }
+                    let area = split.map { $0.left.contains(place.frame) ? $0.left : $0.right } ?? CGRect(origin: .zero, size: size)
+                    guard let accents = KeyAccents(of: character, at: place.frame, in: area) else { continue }
+                    XCTAssertTrue(area.contains(accents.frame), "\(letters) \(character)")
+                    XCTAssertEqual(accents.index(at: place.frame.midX), 0)
+                }
+            }
+        }
+    }
+
+    func testLocalLayouts() {
+        func layout(_ language: String) -> LetterLayout { .usual(for: Locale.Language(identifier: language)) }
+        XCTAssertEqual(["en-US", "fr-FR", "fr-CA", "de-AT", "es-MX", "ja"].map(layout), [.qwerty, .azerty, .qwerty, .qwertz, .spanish, .qwerty])
+        session.letterLayout = .azerty
+        tap(center(.character("q")))
+        XCTAssertEqual(keys(), stroke(0x61), "A is in the place of Q")
+        XCTAssertEqual(LetterLayout.saved(in: fixture.storage.defaults), .azerty)
+    }
+
     func testKeyRepeat() {
         let finger = press(center(special(Keysym.backspace)))
         waitUntil { fixture.client.messages.count >= 6 }
@@ -257,21 +299,21 @@ final class MacKeyboardTests: XCTestCase {
 
     func testThePractice() {
         session.isKeyboardVisible = true
-        session.repeatGestureLessons()
+        session.startGestureLessons()
         for lesson in [GestureLesson.movePointer, .scroll] { session.practiced(lesson) }
         _ = fixture.client.take()
         tap(center(.leftButton))
         XCTAssertEqual(session.gestureLesson, .rightClick)
         tap(center(.rightButton))
         XCTAssertEqual(session.gestureLesson, .type, "The keyboard is already open")
-        XCTAssertEqual(fixture.client.take().filter { $0[0] == 5 }, [], "The practice click stays on this device")
+        XCTAssertEqual(fixture.client.take().filter { $0[0] == 5 }.count, 4, "The practice clicks work")
         tap(center(.hide))
         XCTAssertEqual(session.gestureLesson, .openKeyboard)
         session.isKeyboardVisible = true
         XCTAssertEqual(session.gestureLesson, .type)
         tap(center(.character("a")))
         XCTAssertEqual(session.gestureLesson, .slideOverKeys)
-        XCTAssertEqual(keys(), [], "The practice key stays on this device")
+        XCTAssertEqual(keys(), stroke(0x61), "The practice key works")
         let finger = press(center(.character("f")))
         slide(finger, by: CGPoint(x: 12, y: 0))
         lift(finger)

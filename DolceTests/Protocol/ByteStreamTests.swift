@@ -45,12 +45,12 @@ final class ByteStreamTests: XCTestCase {
     }
 
     func testNoRemoteHostBeforeTheConnection() {
-        XCTAssertNil(ByteStream(endpoint: .hostPort(host: "127.0.0.1", port: 1)).remoteHost)
+        XCTAssertNil(ByteStream(transport: TCPTransport(endpoint: .hostPort(host: "127.0.0.1", port: 1))).remoteHost)
     }
 
     func testRefusedConnection() throws {
         let port = try LoopbackServer().port
-        let stream = ByteStream(endpoint: .hostPort(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: port)!))
+        let stream = ByteStream(transport: TCPTransport(endpoint: .hostPort(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: port)!)))
         XCTAssertThrowsError(try stream.open(timeout: 10)) {
             XCTAssertTrue($0.localizedDescription.contains("Turn on Screen Sharing"), $0.localizedDescription)
         }
@@ -64,7 +64,7 @@ final class ByteStreamTests: XCTestCase {
             (.failed(error), error, .success), (.cancelled, .posix(.ECANCELED), .success),
         ]
         for (state, error, result) in expected {
-            let mailbox = ByteStream.Mailbox()
+            let mailbox = TCPTransport.Mailbox()
             mailbox.record(state)
             XCTAssertEqual(mailbox.error, error, "\(state)")
             XCTAssertEqual(mailbox.ready.wait(timeout: .now()), result, "\(state)")
@@ -73,19 +73,18 @@ final class ByteStreamTests: XCTestCase {
 
     func testFailures() {
         func describe(_ error: NWError?, _ result: DispatchTimeoutResult) -> String {
-            String(describing: ByteStream.failure(error, result))
+            String(describing: TCPTransport.failure(error, result))
         }
         XCTAssertEqual(describe(nil, .success), "nil")
         XCTAssertTrue(describe(nil, .timedOut).contains("timedOut"))
         XCTAssertTrue(describe(.posix(.EHOSTUNREACH), .timedOut).contains("the address is correct"))
-        XCTAssertTrue(describe(.posix(.ECONNREFUSED), .success).contains("Turn on Screen Sharing"))
+        XCTAssertTrue(describe(.posix(.ECONNREFUSED), .success).contains("screenSharingOff"))
     }
 
     func testOnlyALostNetworkIsANetworkLoss() {
         for code in [POSIXErrorCode.ETIMEDOUT, .ENETDOWN, .ENETUNREACH, .EHOSTUNREACH] {
-            XCTAssertTrue(ByteStream.isNetworkLoss(.posix(code)))
+            XCTAssertTrue(NWError.posix(code).isNetworkLoss)
         }
-        XCTAssertFalse(ByteStream.isNetworkLoss(.posix(.ECONNRESET)))
-        XCTAssertFalse(ByteStream.isNetworkLoss(nil))
+        XCTAssertFalse(NWError.posix(.ECONNRESET).isNetworkLoss)
     }
 }

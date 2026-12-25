@@ -3,6 +3,7 @@ import SwiftUI
 struct NoMacsView: View {
     let isBlocked: Bool
     let add: () -> Void
+    let openDemo: () -> Void
 
     var body: some View {
         ContentUnavailableView {
@@ -22,6 +23,7 @@ struct NoMacsView: View {
                 LocalNetworkLink().buttonStyle(.glassProminent)
             } else {
                 Button("Add Mac", action: add).buttonStyle(.glassProminent).controlSize(.large)
+                Button("Try the Demo Mac", action: openDemo).buttonStyle(.glass).controlSize(.large)
                 HStack(spacing: 8) {
                     ProgressView()
                     Text("Looking for Macs on your network")
