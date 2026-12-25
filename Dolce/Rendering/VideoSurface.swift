@@ -9,6 +9,7 @@ final class VideoSurface: Desktop, @unchecked Sendable {
     private let pipeline: any MTLRenderPipelineState
     private let textureCache: CVMetalTextureCache
     private let newestArrival = Mutex(0.0)
+    private let newestStrips = Mutex<[Int: Strip]>([:])
 
     var arrival: Double {
         get { newestArrival.withLock { $0 } }
@@ -17,6 +18,8 @@ final class VideoSurface: Desktop, @unchecked Sendable {
 
     var width: Int { size.width }
     var height: Int { size.height }
+
+    private struct Strip: @unchecked Sendable { let image: CVPixelBuffer }
 
     private struct ImagePlanes: @unchecked Sendable {
         let image: CVPixelBuffer
@@ -64,6 +67,8 @@ final class VideoSurface: Desktop, @unchecked Sendable {
 
     /// Draws the changed strips on top of the previous picture. Subsequent commands on the same queue get the full result.
     func show(_ strips: [Int: CVPixelBuffer]) -> Bool {
+        let newest = strips.mapValues(Strip.init)
+        newestStrips.withLock { $0.merge(newest) { $1 } }
         guard GraphicsAccess.isAllowed else { return false }
         let pass = MTLRenderPassDescriptor()
         pass.colorAttachments[0].texture = texture
@@ -95,6 +100,31 @@ final class VideoSurface: Desktop, @unchecked Sendable {
         }
         commands.commit()
         return isComplete
+    }
+
+    func smallPicture() -> CVPixelBuffer? {
+        let images = newestStrips.withLock { $0 }.sorted { $0.key < $1.key }.map(\.value.image)
+        guard let first = images.first else { return nil }
+        let stripHeight = CVPixelBufferGetHeight(first)
+        guard images.count * stripHeight >= height, images.allSatisfy({ CVPixelBufferGetWidth($0) >= width }) else { return nil }
+        images.forEach { CVPixelBufferLockBaseAddress($0, .readOnly) }
+        defer { images.forEach { CVPixelBufferUnlockBaseAddress($0, .readOnly) } }
+        let planes = images.map { image in
+            (0...1).map { plane in
+                (CVPixelBufferGetBaseAddressOfPlane(image, plane)!.assumingMemoryBound(to: UInt8.self),
+                 CVPixelBufferGetBytesPerRowOfPlane(image, plane))
+            }
+        }
+        return SmallPicture.make(width: width, height: height) { x, y in
+            let (brightness, color) = (planes[y / stripHeight][0], planes[y / stripHeight][1])
+            let row = y % stripHeight
+            let light = Int32(brightness.0[row * brightness.1 + x]) << 10
+            let blue = Int32(color.0[row * color.1 + 2 * x]) - 128
+            let red = Int32(color.0[row * color.1 + 2 * x + 1]) - 128
+            // BT.709 with 10 bits after the point, as in the shader.
+            let result = SIMD3(light + 1613 * red, light - 192 * blue - 479 * red, light + 1900 * blue)
+            return (result &>> 10).clamped(lowerBound: .zero, upperBound: SIMD3(repeating: 255))
+        }
     }
 
     private func plane(_ index: Int, of image: CVPixelBuffer, _ format: MTLPixelFormat) -> CVMetalTexture? {

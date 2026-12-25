@@ -3,9 +3,6 @@ import Network
 
 struct ClientRequest: Sendable {
     var endpoint: NWEndpoint
-    /// The Remote Login of the Mac. Without it, Standard mode encrypts only the login.
-    var sshEndpoint: NWEndpoint?
-    var identity: MacIdentity?
     var credentials: Credentials
     var usesHighPerformance: Bool
     var display: VirtualDisplay
@@ -21,14 +18,9 @@ struct ClientRequest: Sendable {
                 refreshRate: refreshRate, onEvent: onEvent
             )
         } else {
-            RFBClient(transport: transport, credentials: credentials, visiblePixels: visiblePixels, onEvent: onEvent)
-        }
-    }
-
-    private var transport: any Transport {
-        guard let sshEndpoint else { return TCPTransport(endpoint: endpoint) }
-        return SSHTunnel(endpoint: sshEndpoint, credentials: credentials, knownIdentity: identity?.key) { [onEvent] key in
-            onEvent(.identified(MacIdentity(key: key)))
+            RFBClient(
+                transport: TCPTransport(endpoint: endpoint), credentials: credentials, visiblePixels: visiblePixels, onEvent: onEvent
+            )
         }
     }
 }

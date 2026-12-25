@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct MacPageMenu: View {
+struct MacMenu: View {
     let open: () -> Void
     var openInNewWindow: (() -> Void)?
     let edit: () -> Void

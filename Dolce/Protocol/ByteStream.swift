@@ -5,7 +5,7 @@ import Network
 final class ByteStream: ByteReader, @unchecked Sendable {
     private static let growth = 1 << 20
 
-    private let transport: any Transport
+    private let transport: TCPTransport
     private var storage = UnsafeMutableRawPointer.allocate(byteCount: 1 << 21, alignment: 16)
     private var capacity = 1 << 21
     private var head = 0
@@ -13,7 +13,7 @@ final class ByteStream: ByteReader, @unchecked Sendable {
     /// A Mac can accept the connection and then send nothing. After the first picture, silence is normal.
     var answerTimeout: TimeInterval?
 
-    init(transport: any Transport, answerTimeout: TimeInterval? = nil) {
+    init(transport: TCPTransport, answerTimeout: TimeInterval? = nil) {
         self.transport = transport
         self.answerTimeout = answerTimeout
     }

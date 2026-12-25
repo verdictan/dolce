@@ -4,7 +4,7 @@ enum MacKey: Hashable {
     case character(Character)
     case special(UInt32, symbolName: String)
     case modifier(ModifierKey)
-    case shift, symbols, space, leftButton, rightButton, hide
+    case shift, symbols, space, dictate, leftButton, rightButton, hide
 
     var repeats: Bool {
         guard case .special(let keysym, _) = self else { return false }
@@ -27,6 +27,7 @@ enum MacKey: Hashable {
         case .shift: String(localized: "Shift")
         case .symbols: showsSymbols ? String(localized: "Letters") : String(localized: "Numbers and Symbols")
         case .space: String(localized: "Space")
+        case .dictate: String(localized: "Dictate")
         case .leftButton: String(localized: "Click")
         case .rightButton: String(localized: "Right-Click")
         case .hide: String(localized: "Hide Keyboard")
@@ -84,7 +85,7 @@ struct MacKeyboardLayout {
                 characters(showsSymbols ? "67890" : letters[0].right),
                 characters(showsSymbols ? ";',." : letters[1].right) + special(Keysym.returnKey, "return"),
                 characters(showsSymbols ? "!#$" : letters[2].right) + special(Keysym.backspace, "delete.left", 2),
-                [(.space, 3.5), (.rightButton, 1.5)],
+                [(.space, 2.5), (.dictate, 1), (.rightButton, 1.5)],
             ]
             places = Self.places(leftRows, in: halves.left) + Self.places(rightRows, in: halves.right)
         } else {
@@ -95,7 +96,7 @@ struct MacKeyboardLayout {
                 characters(showsSymbols ? "1234567890" : letters[0].all),
                 showsSymbols ? characters("-=[]\\;',./") : inset + middle + inset,
                 [(.shift, 1.5)] + characters(showsSymbols ? "`!?@#$&" : letters[2].all) + special(Keysym.backspace, "delete.left", 1.5),
-                [(.leftButton, 1.6), (.symbols, 1.3), (.space, 4.2)] + special(Keysym.returnKey, "return", 1.3) + [(.rightButton, 1.6)],
+                [(.leftButton, 1.6), (.symbols, 1.3), (.dictate, 1), (.space, 3.2)] + special(Keysym.returnKey, "return", 1.3) + [(.rightButton, 1.6)],
             ], in: CGRect(origin: .zero, size: size))
         }
     }

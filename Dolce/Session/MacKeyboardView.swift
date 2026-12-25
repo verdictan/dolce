@@ -270,7 +270,7 @@ final class MacKeyboardView: UIView {
     // MARK: Keys
 
     private func activate(_ key: MacKey) {
-        if key != .hide { session.practiced(.type) }
+        if key != .hide, key != .dictate { session.practiced(.type) }
         switch key {
         case .character(let character):
             session.type(String(character))
@@ -287,6 +287,8 @@ final class MacKeyboardView: UIView {
             isShifted = false
         case .space:
             session.type(" ")
+        case .dictate:
+            session.toggleDictation()
         case .hide:
             session.isKeyboardVisible = false
         case .leftButton, .rightButton:
@@ -396,6 +398,7 @@ final class MacKeyboardView: UIView {
         case .modifier(let modifier): session.stickyModifiers.contains(modifier)
         case .shift: isShifted
         case .symbols: showsSymbols
+        case .dictate: session.dictation.isOn
         default: false
         }
     }
@@ -420,6 +423,7 @@ final class MacKeyboardView: UIView {
         case .modifier(let modifier): modifier.symbolName
         case .shift: isShifted ? "shift.fill" : "shift"
         case .space: "space"
+        case .dictate: "mic"
         default: "keyboard.chevron.compact.down"
         }
         drawSymbol(symbolName, in: frame, color: color)

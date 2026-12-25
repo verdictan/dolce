@@ -2,12 +2,15 @@
 - Escribe, apunta, desplázate y haz clic con el nuevo teclado de Dolce. Desliza el dedo sobre las teclas para mover el puntero.
 - El puntero va a tu dedo en la imagen. Desliza dos dedos para desplazarte en todas las direcciones.
 - El Mac cambia la forma de su pantalla para llenar tu dispositivo o una pantalla que conectes a él.
+- Dicta texto para el Mac y escribe textos guardados con un toque.
+- Comparte enlaces, fotos y archivos de otras apps con tu Mac.
+- Copia texto de cualquier imagen o vídeo del Mac y mira el Mac con Imagen dentro de otra.
+- Ve todos tus Macs en una cuadrícula y encuentra un Mac con la búsqueda.
 - Escribe acentos: mantén pulsada una letra. Elige una distribución QWERTY, AZERTY, QWERTZ o española.
 - Conéctate desde un widget, el centro de control, Siri, Spotlight, Atajos o el icono de la app.
 - En el iPad, abre dos Mac en dos ventanas y arrastra archivos al Mac.
 - Mira un Mac sin controlarlo con el nuevo modo Solo ver.
 - Guarda tus propias combinaciones de teclas y elige una pantalla de un Mac que tenga varias.
-- Cifra el modo Estándar mediante SSH.
 - Usa atajos para el Finder, Safari, Xcode, Final Cut Pro, Keynote y Terminal.
 - Prueba los gestos y el teclado con un Mac de demostración.
 - Protege tus Mac con Face ID y comparte la lista entre tus dispositivos con iCloud.

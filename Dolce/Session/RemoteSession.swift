@@ -20,6 +20,9 @@ final class RemoteSession: Identifiable {
     let files: FileExchange
     let measurements = SessionMeasurements()
     let shortcuts: MacShortcutList
+    let savedTexts: SavedTextList
+    let dictation: Dictation
+    let pictureInPicture = PictureInPicture()
     private(set) var lifecycle: ConnectionLifecycle {
         didSet {
             guard lifecycle.phase != oldValue.phase || lifecycle.wait != oldValue.wait else { return }
@@ -40,7 +43,6 @@ final class RemoteSession: Identifiable {
     private(set) var shownDisplay: MacDisplay.ID?
     /// A virtual display contains all windows of the Mac.
     var canChooseDisplay: Bool { phase == .connected && !usesHighPerformance && !hasVirtualDisplay && !mac.isDemo }
-    private(set) var hasNewIdentity = false
     private(set) var stickyModifiers: Set<ModifierKey> = []
     var isKeyboardVisible = false {
         didSet {
@@ -59,8 +61,6 @@ final class RemoteSession: Identifiable {
     var layoutInsets = UIEdgeInsets.zero
     private(set) var gestureLesson: GestureLesson? { didSet { display?.setNeedsRender() } }
     var lastPicture: UIImage? { pictures[mac.id] }
-    var isEncrypted: Bool { usesHighPerformance || mac.sshPort != nil }
-    var identity: MacIdentity? { mac.sshPort == nil ? nil : .saved(for: mac.id, in: defaults) }
     var isStandardFallback: Bool { mac.usesHighPerformance && !usesHighPerformance }
 
     @ObservationIgnored weak var display: RemoteDisplayView?
@@ -75,6 +75,7 @@ final class RemoteSession: Identifiable {
     @ObservationIgnored private let makeClient: (ClientRequest) -> any RemoteClient
     @ObservationIgnored private let password: String
     @ObservationIgnored private let pictures: MacPictures
+    @ObservationIgnored private let inbox: SharedInbox?
     @ObservationIgnored private var hasShownLessons = false
     /// The Mac already has this version of the clipboard. Thus, a paste does not ask the person again.
     @ObservationIgnored private var sharedClipboardVersion: Int? {
@@ -103,8 +104,12 @@ final class RemoteSession: Identifiable {
         mac: SavedMac, password: String, pictures: MacPictures, defaults: UserDefaults = .standard,
         pasteboard: UIPasteboard = .general, timing: Timing = .system,
         makeClient: @escaping (ClientRequest) -> any RemoteClient = { $0.makeClient() },
-        hasHardwareKeyboard: @escaping () -> Bool = { GCKeyboard.coalesced != nil }
+        hasHardwareKeyboard: @escaping () -> Bool = { GCKeyboard.coalesced != nil },
+        inbox: SharedInbox? = .shared, makeListener: @escaping () -> any SpeechListener = { MicrophoneListener() }
     ) {
+        self.inbox = inbox
+        dictation = Dictation(makeListener: makeListener)
+        savedTexts = SavedTextList(defaults: defaults)
         self.defaults = defaults
         self.pasteboard = pasteboard
         self.timing = timing
@@ -122,6 +127,8 @@ final class RemoteSession: Identifiable {
         rightClicksWithPencilTap = defaults.bool(forKey: "rightClicksWithPencilTap")
         letterLayout = .saved(in: defaults)
         sharedClipboardVersion = defaults.object(forKey: sharedClipboardKey) as? Int
+        pictureInPicture.desktop = { [weak self] in self?.desktop }
+        pictureInPicture.onStop = { [weak self] in self?.smallPictureClosed() }
     }
 
     private static func knownMacKey(_ mac: SavedMac) -> String { "wasConnected.\(mac.id)" }
@@ -136,7 +143,6 @@ final class RemoteSession: Identifiable {
         guard let window = display?.window, let screen = window.windowScene?.screen else { return }
         disconnect()
         lifecycle.open()
-        hasNewIdentity = false
         measurements.connectionBegan(at: timing.now())
         Self.log.info("Connecting in \(self.usesHighPerformance ? "High Performance" : "Standard", privacy: .public) mode")
         let current = generation
@@ -154,7 +160,7 @@ final class RemoteSession: Identifiable {
             ?? CGSize(width: visibleArea.width * displayScale, height: visibleArea.height * displayScale)
         let framesPerSecond = max(screen.maximumFramesPerSecond, externalScreen?.window?.windowScene?.screen.maximumFramesPerSecond ?? 0)
         let client = makeClient(ClientRequest(
-            endpoint: mac.address.endpoint, sshEndpoint: mac.sshEndpoint, identity: identity, credentials: credentials, usesHighPerformance: usesHighPerformance,
+            endpoint: mac.address.endpoint, credentials: credentials, usesHighPerformance: usesHighPerformance,
             display: VirtualDisplay(filling: visiblePixels),
             visiblePixels: visiblePixels,
             refreshRate: max(60, framesPerSecond), onEvent: onEvent
@@ -171,18 +177,15 @@ final class RemoteSession: Identifiable {
         if phase == .connected, !mac.isDemo, let firstPicture, timing.now() - firstPicture >= RatingRequest.minimumDuration {
             RatingRequest(defaults: defaults).countSession()
         }
+        pictureInPicture.stop()
         disconnect()
-    }
-
-    func trustNewIdentity() {
-        MacIdentity.forget(mac.id, in: defaults)
-        connect()
     }
 
     func disconnect() {
         generation += 1
         if lifecycle.isWaitingForPicture { lifecycle.close() }
         files.interrupt()
+        dictation.cancel()
         sentClipboard = nil
         onClipboardStored = nil
         isWaitingForPaths = false
@@ -198,8 +201,18 @@ final class RemoteSession: Identifiable {
     func suspend() {
         guard lifecycle.suspend() else { return }
         Self.log.info("The app is in the background")
+        dictation.cancel()
         releaseAllKeys()
         setButtons([])
+        if !pictureInPicture.isActive { limitBackgroundTime() }
+    }
+
+    /// iOS lets the app run while the small window is open.
+    private func smallPictureClosed() {
+        if lifecycle.isSuspended { limitBackgroundTime() }
+    }
+
+    private func limitBackgroundTime() {
         backgroundTime.begin { [weak self] in self?.disconnect() }
     }
 
@@ -207,9 +220,12 @@ final class RemoteSession: Identifiable {
         guard lifecycle.resume() else { return }
         Self.log.info("The app is active again")
         backgroundTime.end()
+        pictureInPicture.stop()
         display?.setNeedsRender()
         guard client != nil else { return reconnect() }
-        if phase == .connected { checkConnection() }
+        guard phase == .connected else { return }
+        checkConnection()
+        sendSharedContent()
     }
 
     private func reconnect() {
@@ -257,6 +273,7 @@ final class RemoteSession: Identifiable {
             releaseAllKeys()
             setButtons([])
             isKeyboardVisible = false
+            dictation.cancel()
         }
         isViewOnly = isOn
     }
@@ -280,10 +297,15 @@ final class RemoteSession: Identifiable {
         }
     }
 
+    func fullPicture() async -> CGImage? {
+        guard let desktop, let display else { return nil }
+        return await display.picture(of: desktop, maximumWidth: desktop.texture.width)
+    }
+
     func savePicture() {
         guard !mac.isDemo, let desktop, let display else { return }
         Task { [pictures, id = mac.id] in
-            guard let picture = await display.picture(of: desktop) else { return }
+            guard let picture = await display.picture(of: desktop, maximumWidth: MacPictures.maximumWidth) else { return }
             await pictures.save(picture, for: id)
         }
     }
@@ -341,6 +363,7 @@ final class RemoteSession: Identifiable {
                 "Connected: \(newDesktop.texture.width) x \(newDesktop.texture.height) pixels, first picture after \(seconds, format: .fixed(precision: 2)) s"
             )
             display?.desktopChanged()
+            sendSharedContent()
         case .desktopReplaced(let newDesktop):
             let previous = desktop
             desktop = newDesktop
@@ -366,8 +389,6 @@ final class RemoteSession: Identifiable {
             receive(clipboard)
         case .displays(let displays):
             displaySearch = .found(displays)
-        case .identified(let identity):
-            identity.save(for: mac.id, in: defaults)
         case .fileTransfer(let transfer, let update):
             files.handle(transfer, update)
         case .ended(let error):
@@ -378,6 +399,7 @@ final class RemoteSession: Identifiable {
             switch recovery {
             case .close:
                 disconnect()
+                pictureInPicture.stop()
             case .reconnect:
                 reconnect()
             case .retryLater:
@@ -387,7 +409,6 @@ final class RemoteSession: Identifiable {
                 connect()
             case .fail:
                 disconnect()
-                if case RFBError.identityChanged = error { hasNewIdentity = true }
                 measurements.connectionFailed()
             }
         }
@@ -482,6 +503,18 @@ final class RemoteSession: Identifiable {
         }
     }
 
+    func toggleDictation() {
+        guard !dictation.isOn else { return dictation.stop() }
+        guard phase == .connected, !isViewOnly else { return }
+        dictation.start { [weak self] in self?.typePlainly($0) }
+    }
+
+    /// A sticky key must not change the text into shortcuts.
+    func typePlainly(_ text: String) {
+        releaseStickyModifiers()
+        type(text)
+    }
+
     func applyStickyOption(to scalar: Unicode.Scalar) -> Unicode.Scalar {
         guard stickyModifiers.contains(.option), stickyModifiers.isDisjoint(with: [.command, .control]) else { return scalar }
         return OptionCharacters.character(for: scalar) ?? scalar
@@ -574,6 +607,33 @@ final class RemoteSession: Identifiable {
         } onFailure: { [weak self] in
             self?.sharedClipboardVersion = nil
         }
+    }
+
+    /// The person selects the place on the Mac first. Thus, Dolce only fills the clipboard of the Mac.
+    func sendSharedContent() {
+        guard phase == .connected, !isViewOnly, !mac.isDemo, !files.isActive, files.notice != .readyToPaste, let client, let inbox,
+              let content = inbox.contents().first(where: { $0.mac == mac.id }) else { return }
+        let sharedFiles = inbox.files(of: content)
+        let current = generation
+        let send = { [weak self] (clipboard: Clipboard) in
+            inbox.delete(content.id)
+            guard let self, current == generation else { return }
+            sentClipboard = clipboard
+            sharedClipboardVersion = pasteboard.changeCount
+            client.send(AppleMessage.clipboard(clipboard))
+            files.offerPaste()
+        }
+        if sharedFiles.isEmpty {
+            send(Clipboard(text: content.text ?? ""))
+        } else {
+            files.store(through: client) { send(Clipboard(macFiles: $0)) } files: { sharedFiles }
+        }
+    }
+
+    func pasteSharedContent() {
+        files.dismissNotice()
+        paste()
+        sendSharedContent()
     }
 
     var acceptsDrop: Bool { phase == .connected && !isViewOnly && !mac.isDemo }

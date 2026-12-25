@@ -45,6 +45,25 @@ final class FakeServiceBrowser: ServiceBrowser {
     func cancel() { cancels += 1 }
 }
 
+/// A test sends the words itself.
+actor FakeListener: SpeechListener {
+    private let (words, input) = AsyncThrowingStream.makeStream(of: SpokenText.self)
+    private(set) var isFinished = false
+
+    func listen(onReady: @escaping @Sendable () async -> Void, onText: @escaping @Sendable (SpokenText) async -> Void) async throws {
+        await onReady()
+        for try await word in words { await onText(word) }
+    }
+
+    func finish() {
+        isFinished = true
+        input.finish()
+    }
+
+    nonisolated func hear(_ text: String, isFinal: Bool) { input.yield(SpokenText(text: text, isFinal: isFinal)) }
+    nonisolated func fail(_ error: any Error) { input.finish(throwing: error) }
+}
+
 /// A session with a manual clock, its own storage and clients that send nothing.
 @MainActor
 final class SessionFixture {
@@ -52,6 +71,8 @@ final class SessionFixture {
     let storage = Storage()
     let pasteboard = UIPasteboard.withUniqueName()
     let session: RemoteSession
+    let listener = FakeListener()
+    let inbox: SharedInbox
     private let clientBox: Box
 
     private final class Box {
@@ -68,13 +89,14 @@ final class SessionFixture {
     var allClients: [FakeClient] { clientBox.clients }
     var client: FakeClient { clientBox.clients.last! }
 
-    init(usesHighPerformance: Bool = false, hasHardwareKeyboard: Bool = true, sshPort: UInt16? = nil) {
+    init(usesHighPerformance: Bool = false, hasHardwareKeyboard: Bool = true) {
         let box = Box()
         box.hasHardwareKeyboard = hasHardwareKeyboard
         clientBox = box
+        inbox = SharedInbox(directory: storage.directory.appending(path: "Shared", directoryHint: .isDirectory))
         let mac = SavedMac(
             id: UUID(), name: "Studio", address: .host("127.0.0.1", port: 5900), username: "ada",
-            usesHighPerformance: usesHighPerformance, sshPort: sshPort
+            usesHighPerformance: usesHighPerformance
         )
         session = RemoteSession(
             mac: mac, password: "secret", pictures: storage.pictures, defaults: storage.defaults, pasteboard: pasteboard,
@@ -84,7 +106,7 @@ final class SessionFixture {
                 box.clients.append(client)
                 return client
             },
-            hasHardwareKeyboard: { box.hasHardwareKeyboard }
+            hasHardwareKeyboard: { box.hasHardwareKeyboard }, inbox: inbox, makeListener: { [listener] in listener }
         )
     }
 

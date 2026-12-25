@@ -2,15 +2,11 @@ import SwiftUI
 
 struct StandardModeNotice: View {
     private static let duration: Duration = .seconds(8)
-    let isEncrypted: Bool
     let timing: Timing
     @State private var isVisible = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var message: String {
-        isEncrypted ? String(localized: "High Performance is not available. SSH encrypts this session.")
-            : String(localized: "High Performance is not available. Only the login is encrypted.")
-    }
+    private var message: String { String(localized: "High Performance is not available. Only the login is encrypted.") }
 
     var body: some View {
         VStack {

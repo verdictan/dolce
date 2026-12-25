@@ -1,6 +1,15 @@
 import XCTest
 @testable import Dolce
 
+private func pixels(of picture: CVPixelBuffer) -> [UInt32] {
+    CVPixelBufferLockBaseAddress(picture, .readOnly)
+    defer { CVPixelBufferUnlockBaseAddress(picture, .readOnly) }
+    return (0..<CVPixelBufferGetHeight(picture)).flatMap { row in
+        let line = CVPixelBufferGetBaseAddress(picture)! + row * CVPixelBufferGetBytesPerRow(picture)
+        return Array(UnsafeBufferPointer(start: line.assumingMemoryBound(to: UInt32.self), count: CVPixelBufferGetWidth(picture)))
+    }
+}
+
 final class FrameStoreTests: XCTestCase {
     func testStartsBlack() throws {
         XCTAssertEqual(readPixels(try FrameStore(width: 2, height: 2).texture), [0, 0, 0, 0])
@@ -35,6 +44,17 @@ final class FrameStoreTests: XCTestCase {
         XCTAssertEqual(Array(UnsafeBufferPointer(start: store.pixels, count: 6)), [0, 0, 0, 0, 3, 4])
     }
 
+    func testSmallPicture() throws {
+        let store = try FrameStore(columns: 4, rows: 2, desktop: (4, 2))
+        for index in 0..<8 { store.pixels[index] = index % 4 < 2 ? 0x0010_2030 : 0x00FF_FFFF }
+        let picture = try XCTUnwrap(SmallPicture.make(width: 4, height: 2, maximumWidth: 2) { x, y in
+            let pixel = store.pixels[y * 4 + x]
+            return SIMD3(Int32(pixel >> 16 & 0xFF), Int32(pixel >> 8 & 0xFF), Int32(pixel & 0xFF))
+        })
+        XCTAssertEqual(pixels(of: picture), [0xFF10_2030, 0xFFFF_FFFF])
+        XCTAssertEqual(pixels(of: try XCTUnwrap(store.smallPicture())).prefix(2), [0xFF10_2030, 0xFF10_2030])
+    }
+
     func testImpossibleSizes() {
         assertThrows(.desktopTooLarge) { try FrameStore(width: 0, height: 1) }
         assertThrows(.desktopTooLarge) { try FrameStore(width: 1, height: 16_385) }
@@ -51,6 +71,16 @@ final class VideoSurfaceTests: XCTestCase {
         let pixels = readPixels(surface.texture)
         XCTAssertEqual(pixels[0], 0xFFFF_FFFF)
         XCTAssertEqual(pixels[15], 0xFF80_8080)
+    }
+
+    func testSmallPictureOfAllStrips() throws {
+        let surface = try VideoSurface(VirtualDisplay(width: 4, height: 4))
+        XCTAssertNil(surface.smallPicture())
+        _ = surface.show([0: makePixelBuffer(width: 6, height: 2, brightness: 255)])
+        XCTAssertNil(surface.smallPicture(), "One strip is missing")
+        _ = surface.show([1: makePixelBuffer(width: 4, height: 2, brightness: 128)])
+        let shown = pixels(of: try XCTUnwrap(surface.smallPicture()))
+        XCTAssertEqual([shown[0], shown[15]], [0xFFFF_FFFF, 0xFF80_8080])
     }
 
     func testUnusableStrips() throws {

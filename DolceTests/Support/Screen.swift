@@ -68,6 +68,8 @@ final class Screen {
 
     func shows(_ label: String) -> Bool { labels.contains { $0.contains(label) } }
 
+    func frame(of label: String) -> CGRect? { allElements.first { $0.accessibilityLabel == label }?.accessibilityFrame }
+
     func waitFor(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
         waitUntil(file: file, line: line) { shows(label) }
         if !shows(label) { XCTFail("\(labels)", file: file, line: line) }

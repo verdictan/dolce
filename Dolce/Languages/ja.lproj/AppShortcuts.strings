@@ -1,3 +1,3 @@
-"Connect to ${mac} with ${applicationName}" = "${applicationName}で${mac}に接続";
-"Connect to my Mac with ${applicationName}" = "${applicationName}でMacに接続";
-"Open ${mac} in ${applicationName}" = "${applicationName}で${mac}を開く";
+"Connect to ${computer} with ${applicationName}" = "${applicationName}で${computer}に接続";
+"Connect to my computer with ${applicationName}" = "${applicationName}でコンピュータに接続";
+"Open ${computer} in ${applicationName}" = "${applicationName}で${computer}を開く";

@@ -7,10 +7,15 @@ struct ShortcutsMenu: View {
     @State private var showsDetails = false
     @State private var showsShortcuts = false
     @State private var showsDisplays = false
+    @State private var showsTexts = false
+    @State private var showsPictureText = false
 
     var body: some View {
         Menu {
-            if !session.isViewOnly { ShortcutsMenuItems(session: session, failure: $failure) }
+            if !session.isViewOnly { ShortcutsMenuItems(session: session, failure: $failure, editTexts: { showsTexts = true }) }
+            if PictureTextView.isSupported {
+                Button("Copy Text from Picture", systemImage: "text.viewfinder") { showsPictureText = true }
+            }
             Button("My Shortcuts", systemImage: "slider.horizontal.3") { showsShortcuts = true }
             if session.canChooseDisplay {
                 Button("Choose Display", systemImage: "display.2") { showsDisplays = true }
@@ -19,6 +24,9 @@ struct ShortcutsMenu: View {
                 ForEach(LetterLayout.allCases) { Text(verbatim: $0.name) }
             }
             .pickerStyle(.menu)
+            if PictureInPicture.isSupported {
+                Button("Picture in Picture", systemImage: "pip.enter", action: session.pictureInPicture.start)
+            }
             Toggle("View Only", systemImage: "eye", isOn: Binding { session.isViewOnly } set: { session.setViewOnly($0) })
             Divider()
             if UIDevice.current.userInterfaceIdiom == .pad {
@@ -58,6 +66,27 @@ struct ShortcutsMenu: View {
                     }
             }
         }
+        .sheet(isPresented: $showsTexts) {
+            NavigationStack {
+                SavedTextsView(list: session.savedTexts)
+                    .navigationTitle("Saved Texts")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) { Button(role: .close) { showsTexts = false } }
+                    }
+            }
+        }
+        .sheet(isPresented: $showsPictureText) {
+            NavigationStack {
+                PictureTextView(session: session)
+                    .navigationTitle("Copy Text from Picture")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) { Button(role: .close) { showsPictureText = false } }
+                    }
+            }
+            .presentationSizing(.page)
+        }
         .sheet(isPresented: $showsDisplays) {
             NavigationStack {
                 DisplayPicker(session: session)
@@ -91,11 +120,20 @@ struct ShortcutsMenu: View {
 struct ShortcutsMenuItems: View {
     let session: RemoteSession
     @Binding var failure: String?
+    let editTexts: () -> Void
 
     var body: some View {
         Button("Copy", systemImage: "document.on.document", action: session.copy)
         if !session.mac.isDemo { Button("Copy Files", systemImage: "folder", action: session.copyFiles) }
         Button("Paste", systemImage: "document.on.clipboard", action: paste)
+        Button("Dictate", systemImage: "mic", action: session.toggleDictation)
+        Menu("Saved Texts", systemImage: "text.quote") {
+            ForEach(session.savedTexts.texts) { text in
+                Button { session.typePlainly(text.text) } label: { Text(verbatim: text.title) }
+            }
+            Divider()
+            Button("Edit Saved Texts", systemImage: "pencil", action: editTexts)
+        }
         Divider()
         shortcut("Spotlight", "magnifyingglass", Keysym.space, [.command])
         shortcut("Mission Control", "rectangle.3.group", Keysym.up, [.control])

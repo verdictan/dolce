@@ -32,14 +32,6 @@ final class SmallViewTests: XCTestCase {
         screen.waitFor("Open Local Network Settings")
     }
 
-    func testPageDots() {
-        screen = Screen(PageDots(count: 3, current: 1))
-        screen.waitFor("Mac 2 of 3")
-        screen.close()
-        screen = Screen(PageDots(count: 100, current: 1).frame(width: 60))
-        screen.waitFor("Mac 2 of 100")
-    }
-
     func testUnreadableMacs() {
         screen = Screen(UnreadableMacsView { self.calls.append("delete") })
         screen.press("Delete List")
@@ -47,9 +39,9 @@ final class SmallViewTests: XCTestCase {
         XCTAssertEqual(calls, ["delete"])
     }
 
-    func testPageMenu() {
+    func testMacMenu() {
         screen = Screen(VStack {
-            MacPageMenu(
+            MacMenu(
                 open: { self.calls.append("open") }, edit: { self.calls.append("edit") },
                 delete: { self.calls.append("delete") }
             )
@@ -181,7 +173,7 @@ final class MacEditorTests: XCTestCase {
         draft.usesHighPerformance = false
         show(draft)
         screen.waitFor("Mini")
-        screen.waitFor("The Mac screen goes blank when the Dolce keyboard opens. With a hardware keyboard, it stays on. Movement is much slower, and there is no sound. Only the login is encrypted, but you can encrypt all data below.")
+        screen.waitFor("The Mac screen goes blank when the Dolce keyboard opens. With a hardware keyboard, it stays on. Movement is much slower, and there is no sound. Only the login is encrypted. On other networks, use a VPN.")
         XCTAssertEqual(screen.views(UITextField.self).count, 2)
         XCTAssertFalse(screen.shows("Delete Mac"))
         screen.press("Cancel")
@@ -189,14 +181,9 @@ final class MacEditorTests: XCTestCase {
 }
 
 @MainActor
-final class MacPagerTests: XCTestCase {
-    private final class Model {
-        var current: MacPage.ID?
-        var calls: [String] = []
-    }
-
+final class MacGridTests: XCTestCase {
     private let storage = Storage()
-    private let model = Model()
+    private var calls: [String] = []
     private var screen: Screen!
 
     override func tearDown() async throws {
@@ -208,46 +195,61 @@ final class MacPagerTests: XCTestCase {
         SavedMac(id: UUID(), name: name, address: .host(name, port: 5900), username: "a", usesHighPerformance: true)
     }
 
-    private func pager(_ pages: [MacPage]) -> some View {
-        MacPager(
-            pages: pages, pictures: storage.pictures,
-            current: Binding { self.model.current } set: { self.model.current = $0 },
-            open: { self.model.calls.append("open \($0.name)") }, edit: { self.model.calls.append("edit \($0.name)") },
-            delete: { self.model.calls.append("delete \($0.name)") }
+    private func grid(_ macs: [SavedMac], _ nearby: [SavedMac.Address] = []) -> some View {
+        MacGrid(
+            macs: macs, nearby: nearby, pictures: storage.pictures, open: { self.calls.append("open \($0.name)") },
+            setUp: { self.calls.append("set up \($0.displayName)") }, edit: { self.calls.append("edit \($0.name)") },
+            delete: { self.calls.append("delete \($0.name)") }
         )
     }
 
-    func testPages() async {
-        let first = mac("One")
-        await storage.pictures.save(makeImage(), for: first.id)
-        screen = Screen(pager([.saved(first), .nearby(.bonjour(name: "Two", type: "t", domain: "d"))]))
-        screen.press("Connect to One")
-        screen.press("Edit One")
-        XCTAssertEqual(model.calls, ["open One", "edit One"])
-        screen.press("Set up Two")
-        XCTAssertEqual(model.calls.count, 2, "The first tap only shows the Mac")
-        XCTAssertEqual(model.current, .nearby(.bonjour(name: "Two", type: "t", domain: "d")))
+    func testNineMacsFillOnePage() async {
+        let macs = (1...9).map { mac("Mac \($0)") }
+        await storage.pictures.save(makeImage(), for: macs[0].id)
+        for size in [Screen.portrait, CGSize(width: 834, height: 1210), CGSize(width: 1210, height: 834)] {
+            calls = []
+            screen = Screen(
+                grid(macs).environment(\.horizontalSizeClass, size.width > 500 ? .regular : .compact), size: size
+            )
+            for mac in macs { screen.press("Connect to \(mac.name)") }
+            screen.press("Edit Mac 9")
+            XCTAssertEqual(calls, macs.map { "open \($0.name)" } + ["edit Mac 9"])
+            let scroll = screen.views(UIScrollView.self)[0]
+            XCTAssertLessThanOrEqual(scroll.contentSize.height, scroll.bounds.height + 1, "\(size)")
+            screen.close()
+        }
     }
 
-    func testRegularSizeClassWithoutMotion() {
-        screen = Screen(
-            pager([.saved(mac("One")), .nearby(.bonjour(name: "Two", type: "t", domain: "d"))])
-                .environment(\.horizontalSizeClass, .regular).environment(\.verticalSizeClass, .regular)
-                .environment(\.dynamicTypeSize, .accessibility3),
-            size: CGSize(width: 1024, height: 768)
-        )
-        screen.waitFor("Mac 1 of 2")
+    func testTheGridHasThreeColumns() {
+        screen = Screen(grid((1...4).map { mac("Mac \($0)") }))
+        let frames = (1...4).compactMap { screen.frame(of: "Connect to Mac \($0)") }
+        XCTAssertEqual(frames.count, 4)
+        XCTAssertEqual(frames[0].minY, frames[2].minY, accuracy: 1)
+        XCTAssertEqual(frames[0].minX, frames[3].minX, accuracy: 1)
+        XCTAssertGreaterThan(frames[3].minY, frames[0].maxY)
+    }
+
+    func testNearbyMacs() {
+        screen = Screen(grid([mac("One")], [.bonjour(name: "Two", type: "t", domain: "d")]))
         screen.waitFor("Connect to One")
+        screen.press("Set up Two")
+        XCTAssertEqual(calls, ["set up Two"])
+    }
+
+    func testLargeText() {
+        screen = Screen(grid(["One", "Two", "Three"].map(mac)).environment(\.dynamicTypeSize, .accessibility3))
+        screen.press("Connect to One")
+        XCTAssertEqual(calls, ["open One"])
     }
 
     func testDeleteFromTheConfirmation() {
-        let page = MacPageView(
-            page: .saved(mac("One")), pictures: storage.pictures, open: {}, edit: { _ in },
-            delete: { self.model.calls.append("delete \($0.name)") }, isConfirmingDelete: true
+        let card = MacCard(
+            mac: mac("One"), pictures: storage.pictures, open: {}, edit: {}, delete: { self.calls.append("delete") },
+            isConfirmingDelete: true
         )
-        screen = Screen(page)
+        screen = Screen(card)
         screen.answerAlert("Delete One?", "Delete")
-        XCTAssertEqual(model.calls, ["delete One"])
+        XCTAssertEqual(calls, ["delete"])
     }
 }
 
@@ -349,8 +351,26 @@ final class MacsViewTests: XCTestCase {
         screen.waitFor("Set up Nearby")
         screen.waitFor("Open Local Network Settings")
         screen.press("Set up Nearby")
-        screen.press("Set up Nearby")
         screen.waitFor("Log in as you do on the Mac.")
+    }
+
+    func testSearch() throws {
+        for name in ["Studio", "Laptop", "Mini", "Office"] { _ = try save(name) }
+        _ = show()
+        browser.show([.service(name: "Nearby", type: "_rfb._tcp", domain: "local.", interface: nil)])
+        screen.waitFor("Set up Nearby")
+        let field = screen.views(UITextField.self)[0]
+        field.becomeFirstResponder()
+        screen.layOut()
+        field.insertText("mini")
+        waitUntil { !screen.shows("Connect to Studio") }
+        XCTAssertTrue(screen.shows("Connect to Mini"))
+        XCTAssertFalse(screen.shows("Set up Nearby"))
+        field.insertText("x")
+        waitUntil { !screen.shows("Connect to Mini") }
+        XCTAssertFalse(screen.shows("No Macs"))
+        screen.press("Clear Search")
+        screen.waitFor("Connect to Office")
     }
 
     func testConnectAndRepair() throws {

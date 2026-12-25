@@ -55,7 +55,6 @@ final class MacStore {
     }
 
     func save(_ mac: SavedMac, password: String) throws {
-        if macs.first(where: { $0.id == mac.id })?.address != mac.address { MacIdentity.forget(mac.id, in: defaults) }
         var updated = macs
         if let index = updated.firstIndex(where: { $0.id == mac.id }) { updated[index] = mac } else { updated.append(mac) }
         let data = try JSONEncoder().encode(updated)
@@ -69,7 +68,6 @@ final class MacStore {
         let data = try JSONEncoder().encode(updated)
         try vault.delete(id)
         try pictures.delete(for: id)
-        MacIdentity.forget(id, in: defaults)
         commit(updated, data)
         if syncsWithCloud { cloud.delete(id) }
     }
@@ -95,7 +93,6 @@ final class MacStore {
             for mac in macs where !kept.contains(where: { $0.id == mac.id }) {
                 try vault.delete(mac.id)
                 try pictures.delete(for: mac.id)
-                MacIdentity.forget(mac.id, in: defaults)
             }
             if kept != macs { commit(kept, try JSONEncoder().encode(kept)) }
             for mac in kept where !content.macs.contains(mac) { try cloud.save(mac) }

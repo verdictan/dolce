@@ -10,7 +10,6 @@ struct ConnectionDetails: View {
             Section {
                 row("Mode", mode)
                 row("Encryption", encryption)
-                if let fingerprint = session.usesHighPerformance ? nil : session.identity?.fingerprint { row("SSH key", fingerprint) }
                 row("Network", network)
                 if let texture = session.desktop?.texture { row("Picture", "\(texture.width) × \(texture.height)") }
                 if let seconds = measurements.secondsToFirstPicture {
@@ -63,10 +62,7 @@ struct ConnectionDetails: View {
 
     private var mode: LocalizedStringKey { session.usesHighPerformance ? "High Performance" : "Standard" }
 
-    private var encryption: LocalizedStringKey {
-        if session.usesHighPerformance { return "All data" }
-        return session.isEncrypted ? "All data, through SSH" : "Only the login"
-    }
+    private var encryption: LocalizedStringKey { session.usesHighPerformance ? "All data" : "Only the login" }
 
     private func row(_ title: LocalizedStringKey, _ value: LocalizedStringKey) -> some View {
         LabeledContent(title) { Text(value) }

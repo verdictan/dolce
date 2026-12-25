@@ -11,7 +11,6 @@ struct MacsView: View {
     @State var browser = MacBrowser()
     var quickConnect = QuickConnect.shared
     var owner = DeviceOwner.system
-    @State private var current: MacPage.ID?
     @State private var editor: MacEditor.Draft?
     @State private var session: RemoteSession?
     @State private var showsSettings = false
@@ -19,26 +18,34 @@ struct MacsView: View {
     @State private var macToRepair: SavedMac?
     @State private var nextMac: SavedMac?
     @State private var opensDemo = false
+    @State private var search = ""
     @State var failure: String?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.requestReview) private var requestReview
 
-    private var pages: [MacPage] {
+    private var nearby: [SavedMac.Address] {
         let saved = Set(store.macs.map(\.address))
-        return store.macs.map(MacPage.saved) + browser.nearby.filter { !saved.contains($0) }.map(MacPage.nearby)
+        return browser.nearby.filter { !saved.contains($0) }
     }
 
+    private var isEmpty: Bool { store.macs.isEmpty && nearby.isEmpty }
+
     var body: some View {
-        let pages = pages
+        let search = search.trimmingCharacters(in: .whitespaces)
+        let macs = store.macs.filter { $0.matches(search) }
+        let foundNearby = nearby.filter { search.isEmpty || $0.displayName.localizedStandardContains(search) }
         Group {
             if store.isUnreadable {
                 UnreadableMacsView(delete: deleteUnreadableList)
-            } else if pages.isEmpty {
+            } else if isEmpty {
                 NoMacsView(isBlocked: browser.isBlocked, add: addMac, openDemo: openDemo)
+            } else if macs.isEmpty, foundNearby.isEmpty {
+                ContentUnavailableView.search(text: search)
             } else {
                 VStack {
-                    MacPager(
-                        pages: pages, pictures: store.pictures, current: $current, open: open, edit: edit, delete: delete
+                    MacGrid(
+                        macs: macs, nearby: foundNearby, pictures: store.pictures, open: open,
+                        setUp: { editor = MacEditor.Draft(address: $0) }, edit: edit, delete: delete
                     )
                     if browser.isBlocked { LocalNetworkLink().padding(.bottom) }
                 }
@@ -46,9 +53,13 @@ struct MacsView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .safeAreaInset(edge: .top, spacing: 0) {
-            HStack {
+            HStack(spacing: 12) {
                 barButton("Settings", "gearshape") { showsSettings = true }
-                Spacer()
+                Spacer(minLength: 0)
+                if !store.isUnreadable, !isEmpty {
+                    MacSearchField(text: $search)
+                    Spacer(minLength: 0)
+                }
                 if !store.isUnreadable { barButton("Add Mac", "plus", action: addMac).keyboardShortcut("n") }
             }
             .padding(.horizontal)
@@ -73,7 +84,6 @@ struct MacsView: View {
                 try store.delete(id: draft.id)
             } onSaved: { mac in
                 editor = nil
-                current = .saved(mac.id)
                 if draft.connectsAfterSaving { open(mac) }
             }
         }
@@ -85,6 +95,7 @@ struct MacsView: View {
             switch phase {
             case .active:
                 store.syncWithCloud()
+                if quickConnect.requested == nil, let mac = SharedInbox.shared?.takeRequest() { quickConnect.request(mac) }
                 let isMacRequested = startMac.wrappedValue != nil || quickConnect.requested != nil
                 openStartMac()
                 openRequestedMac()
@@ -115,13 +126,6 @@ struct MacsView: View {
     }
 
     private func addMac() { editor = MacEditor.Draft() }
-
-    private func open(_ page: MacPage) {
-        switch page {
-        case .saved(let mac): open(mac)
-        case .nearby(let address): editor = MacEditor.Draft(address: address)
-        }
-    }
 
     /// The first launch shows the gestures on the demo Mac. VoiceOver uses these gestures itself.
     private func showOnboarding() {
@@ -160,7 +164,6 @@ struct MacsView: View {
         guard let mac = store.macs.first(where: { $0.id == id }) else { return }
         editor = nil
         showsSettings = false
-        current = .saved(id)
         guard let session else { return open(mac) }
         guard session.mac.id != id else { return }
         nextMac = mac

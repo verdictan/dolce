@@ -28,7 +28,7 @@ final class RFBClient: RemoteClient, @unchecked Sendable {
     private let makesDisplays = Mutex(false)
 
     init(
-        transport: any Transport, credentials: Credentials, visiblePixels: CGSize, answerTimeout: TimeInterval = RFBClient.answerTimeout,
+        transport: TCPTransport, credentials: Credentials, visiblePixels: CGSize, answerTimeout: TimeInterval = RFBClient.answerTimeout,
         onEvent: @escaping @Sendable (RFBEvent) -> Void
     ) {
         stream = ByteStream(transport: transport, answerTimeout: answerTimeout)

@@ -5,9 +5,9 @@ struct DolceShortcuts: AppShortcutsProvider {
         AppShortcut(
             intent: ConnectToMac(),
             phrases: [
-                "Connect to \(\.$mac) with \(.applicationName)",
-                "Open \(\.$mac) in \(.applicationName)",
-                "Connect to my Mac with \(.applicationName)",
+                "Connect to \(\.$computer) with \(.applicationName)",
+                "Open \(\.$computer) in \(.applicationName)",
+                "Connect to my computer with \(.applicationName)",
             ],
             shortTitle: "Connect to Mac", systemImageName: "desktopcomputer"
         )

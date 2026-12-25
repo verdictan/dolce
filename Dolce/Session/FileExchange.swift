@@ -8,6 +8,8 @@ final class FileExchange {
         case fromMac(Double)
         case toMac(Double)
         case copied(Int)
+        /// Content from a different app is on the clipboard of the Mac.
+        case readyToPaste
     }
 
     private enum Failure: Error {
@@ -75,11 +77,22 @@ final class FileExchange {
     ) {
         let localFolder = URL.temporaryDirectory.appending(path: "To Mac \(UUID().uuidString)", directoryHint: .isDirectory)
         let copies = PastedFiles.copies(of: providers, into: localFolder)
+        store(through: client, onEnd: onEnd, onFailure: onFailure) {
+            try await PastedFiles.files(from: copies)
+        } cleanUp: {
+            try? FileManager.default.removeItem(at: localFolder)
+        }
+    }
+
+    func store(
+        through client: any RemoteClient, onEnd: @escaping ([String]) -> Void, onFailure: @escaping () -> Void = {},
+        files: @escaping () async throws -> [URL], cleanUp: @escaping () -> Void = {}
+    ) {
         run(.toMac(0), failure: String(localized: "Dolce could not read or send the files. If iOS asks, tap Allow Paste. To change this, go to Settings > Apps > Dolce > Paste from Other Apps.")) { [self] in
             let macFolder = "/private/tmp/Dolce-\(UUID().uuidString)"
-            defer { try? FileManager.default.removeItem(at: localFolder) }
+            defer { cleanUp() }
             do {
-                let files = try await PastedFiles.files(from: copies)
+                let files = try await files()
                 var paths: [String] = []
                 for (index, file) in files.enumerated() {
                     try Task.checkCancellation()
@@ -104,6 +117,10 @@ final class FileExchange {
         }
     }
 
+    func offerPaste() { notice = .readyToPaste }
+
+    func dismissNotice() { notice = nil }
+
     private func showSent(_ fraction: Double) {
         if case .toMac = notice { notice = .toMac(fraction) }
     }
@@ -117,8 +134,10 @@ final class FileExchange {
                 try await work()
                 guard !Task.isCancelled else { return }
                 task = nil
-                if case .copied = notice { return }
-                notice = nil
+                switch notice {
+                case .copied, .readyToPaste: break
+                default: notice = nil
+                }
             } catch {
                 guard !Task.isCancelled else { return }
                 task = nil

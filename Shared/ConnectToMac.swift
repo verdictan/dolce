@@ -2,20 +2,20 @@ import AppIntents
 
 struct ConnectToMac: AppIntent {
     static let title: LocalizedStringResource = "Connect to Mac"
-    static let description = IntentDescription("Opens Dolce and connects to a saved Mac.")
+    static let description = IntentDescription("Opens Dolce and connects to a saved computer.")
     static let supportedModes: IntentModes = .foreground
 
-    @Parameter(title: "Mac") var mac: MacEntity
+    @Parameter(title: "Mac") var computer: MacEntity
 
-    static var parameterSummary: some ParameterSummary { Summary("Connect to \(\.$mac)") }
+    static var parameterSummary: some ParameterSummary { Summary("Connect to \(\.$computer)") }
 
     init() {}
 
-    init(mac: MacEntity) { self.mac = mac }
+    init(_ mac: MacEntity) { computer = mac }
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        QuickConnect.shared.request(mac.id)
+        QuickConnect.shared.request(computer.id)
         return .result()
     }
 }

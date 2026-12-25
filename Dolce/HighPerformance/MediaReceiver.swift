@@ -46,6 +46,7 @@ final class MediaReceiver: @unchecked Sendable {
     private var lastVideoSignal = 0.0
     private var hasVideoSignal = false
     private var isShowing = true
+    private var wasInForeground = true
 
     init(
         host: NWEndpoint.Host, soundPort: UInt16, videoPort: UInt16, offer: MediaOffer,
@@ -153,9 +154,10 @@ final class MediaReceiver: @unchecked Sendable {
 
     /// iOS destroys the decoder in the background. Thus, the video continues with a new decoder and a full picture.
     private func followApp() {
-        let isAllowed = GraphicsAccess.isAllowed
-        guard isAllowed != isShowing else { return }
+        let (isAllowed, isInForeground) = (GraphicsAccess.canDecode, GraphicsAccess.isAllowed)
+        guard isAllowed != isShowing || isInForeground != wasInForeground else { return }
         isShowing = isAllowed
+        wasInForeground = isInForeground
         if isAllowed {
             decoder = VideoDecoder()
             stream.waitForKeyFrame()
@@ -197,7 +199,7 @@ final class MediaReceiver: @unchecked Sendable {
     private func show(_ picture: CodedPicture, arrival: Double) throws {
         guard let composer else { return }
         acknowledge(picture.order)
-        guard isShowing, GraphicsAccess.isAllowed else { return }
+        guard isShowing, GraphicsAccess.canDecode else { return }
         let (strip, timestamp, codedSize) = (picture.strip, picture.timestamp, picture.codedSize)
         try decoder.decode(picture) { [weak self] image in
             if let image {

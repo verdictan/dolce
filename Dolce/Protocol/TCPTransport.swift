@@ -1,7 +1,8 @@
 import Foundation
 import Network
 
-final class TCPTransport: Transport, @unchecked Sendable {
+/// `open` and `receive` block the thread. You can call the other functions from all threads.
+final class TCPTransport: @unchecked Sendable {
     final class Mailbox: @unchecked Sendable {
         var data: Data?
         var error: NWError?
@@ -27,7 +28,7 @@ final class TCPTransport: Transport, @unchecked Sendable {
 
     private static let maximumReceive = 1 << 20
     /// A change between two Wi-Fi access points can take the network away for a moment.
-    static let networkLossDelay = 1.0
+    private static let networkLossDelay = 1.0
 
     private let connection: NWConnection
     private let queue = DispatchQueue(label: "dolce.network", qos: .userInteractive)
@@ -84,6 +85,7 @@ final class TCPTransport: Transport, @unchecked Sendable {
         connection.send(content: data, completion: .contentProcessed { _ in onAccepted() })
     }
 
+    /// Gives one or more bytes. Without a timeout, silence is normal.
     func receive(timeout: TimeInterval?) throws -> Data {
         let mailbox = Mailbox()
         connection.receive(minimumIncompleteLength: 1, maximumLength: Self.maximumReceive) { data, _, _, error in
@@ -100,5 +102,25 @@ final class TCPTransport: Transport, @unchecked Sendable {
             throw isNetworkLost ? RFBError.networkLost : RFBError.disconnected
         }
         return data
+    }
+}
+
+extension NWProtocolTCP.Options {
+    static var interactive: NWProtocolTCP.Options {
+        let tcp = NWProtocolTCP.Options()
+        tcp.noDelay = true
+        tcp.enableKeepalive = true
+        tcp.keepaliveIdle = 5
+        tcp.keepaliveInterval = 2
+        tcp.keepaliveCount = 4
+        return tcp
+    }
+}
+
+extension NWError {
+    /// If the Mac stops the connection, the error is different or there is none.
+    var isNetworkLoss: Bool {
+        guard case .posix(let code) = self else { return false }
+        return [.ETIMEDOUT, .ENETDOWN, .ENETUNREACH, .EHOSTUNREACH].contains(code)
     }
 }

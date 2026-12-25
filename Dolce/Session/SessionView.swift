@@ -14,13 +14,21 @@ struct SessionView: View {
                 .accessibilityLabel("Mac screen")
                 .accessibilityDirectTouch(options: .requiresActivation)
                 .accessibilitySortPriority(1)
+            PictureInPictureSource(picture: session.pictureInPicture)
+                .accessibilityHidden(true)
+                .alert("Cannot Open Picture in Picture", item: Bindable(session.pictureInPicture).failure) { _ in
+                    Button("OK") {}
+                } message: {
+                    Text($0)
+                }
             RemoteDisplay(session: session)
                 .ignoresSafeArea(.container)
                 .accessibilityHidden(true)
             if session.phase.showsDesktop {
                 SessionControls(session: session, close: close)
-                FileExchangeNotice(files: session.files, timing: session.timing)
-                if session.isStandardFallback { StandardModeNotice(isEncrypted: session.isEncrypted, timing: session.timing) }
+                FileExchangeNotice(files: session.files, timing: session.timing, paste: session.pasteSharedContent)
+                DictationNotice(dictation: session.dictation)
+                if session.isStandardFallback { StandardModeNotice(timing: session.timing) }
             }
             switch session.phase {
             case .connecting:
@@ -31,8 +39,7 @@ struct SessionView: View {
                 ReconnectingView(session: session, cancel: close).transition(.opacity)
             case .failed(let message):
                 FailureView(
-                    message: message, trust: session.hasNewIdentity ? { session.trustNewIdentity() } : nil,
-                    retry: session.connect, edit: edit, close: close
+                    message: message, retry: session.connect, edit: edit, close: close
                 )
                 .transition(.opacity)
             }
@@ -62,6 +69,7 @@ struct SessionView: View {
         .onDisappear {
             OpenSessions.shared.end(session)
             ScreenWake.end(session.id)
+            session.pictureInPicture.stop()
             session.disconnect()
         }
         .onChange(of: scenePhase) { previous, phase in

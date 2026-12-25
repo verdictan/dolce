@@ -14,10 +14,12 @@ Dolce connects to Screen Sharing, which is part of macOS. You do not install any
 
 1. On the Mac, open **System Settings > General > Sharing** and turn on **Screen Sharing**.
 2. Open Dolce on your device. If iOS asks for access to the local network, tap **Allow**.
-3. Swipe to your Mac and tap **Set Up**. If you do not see it, tap **+** and type its address.
+3. Under **On Your Network**, tap your Mac. If you do not see it, tap **+** and type its address.
 4. Type the user name and password of your Mac account, then tap **Connect**.
 
 Next time, tap the picture of the Mac to connect. To change or delete a Mac, tap **Edit**.
+
+All your Macs are in one grid. To find a Mac, type its name or address in the search field.
 
 You can also connect without the first screen:
 
@@ -73,6 +75,16 @@ To save a key combination, such as Shift-Command-4, open **Shortcuts > My Shortc
 
 If you type the name of a Mac app, the shortcut appears in **Shortcuts > App Shortcuts** with the other shortcuts of that app. Dolce has shortcuts for the Finder, Safari, Xcode, Final Cut Pro, Keynote and Terminal.
 
+### Dictate and saved texts
+
+To dictate, tap the microphone key of the Dolce keyboard or **Shortcuts > Dictate**, and speak. Dolce types each part on the Mac when it is final. Tap **Stop** or the key to end. Your device changes the speech into text itself, in the language of the device. The first time, iOS can download the language.
+
+To type an address or a command with one tap, open **Shortcuts > Saved Texts > Edit Saved Texts** and save it. It then appears in **Saved Texts**. Do not save passwords there.
+
+### Picture in Picture
+
+To watch the Mac while you use other apps, open **Shortcuts > Picture in Picture**. Dolce keeps the connection while the small window is open, and closes the window when you return. The window has no control, and does not show the pointer.
+
 ### View only
 
 To watch the Mac without control, open **Shortcuts > View Only**. Dolce then sends no keys, clicks or pointer movements. You can still zoom. To control the Mac again, tap the eye button.
@@ -96,6 +108,8 @@ Copy and paste work in both directions, for text, formatted text, images and fil
 - **From the Mac:** copy on the Mac as usual, with Command-C or **Shortcuts > Copy**. The content is then on your device.
 - **To the Mac:** copy in an app on your device. Then use Command-V or **Shortcuts > Paste**. If iOS asks, tap **Allow Paste**.
 - **Files from the Mac:** select them in the Finder and use **Shortcuts > Copy Files**. Then paste in an app on your device, such as Files. The Mac does not send files with a usual copy.
+- **Text in a picture or a video:** open **Shortcuts > Copy Text from Picture** and select the text. This needs a device with Live Text.
+- **From the Share menu:** in a different app, tap **Share > Dolce** and select the Mac. Then open Dolce. It connects, puts the text, link or files on the clipboard of the Mac and shows **Paste**. Content that you do not send goes away after one day.
 - **Files to the Mac:** copy them in the Files app and paste in a Finder window. On an iPad, you can also drag them onto the picture of the Mac. Dolce clicks there and pastes them. Dolce keeps a copy in `/private/tmp` on the Mac, and macOS deletes it later.
 
 ## Modes
@@ -108,7 +122,7 @@ Dolce uses High Performance mode when it can. If not, it uses Standard mode and 
 | Works with | Macs with Apple silicon | All Macs with Screen Sharing |
 | Mac screen | Goes blank | Goes blank when the Dolce keyboard opens. With a hardware keyboard, it stays on |
 | Sound | Plays on your device | Plays on the Mac |
-| Encrypted | Login, screen, sound and input | **Login only**, or all data through SSH |
+| Encrypted | Login, screen, sound and input | **Login only** |
 
 In Standard mode, the Mac sends only the pixels that your device can show. If you zoom in, it sends more detail.
 
@@ -118,21 +132,14 @@ If the picture is slow, edit the Mac and select **High Performance**.
 
 If a Mac accepts the connection but sends nothing for 15 seconds, Dolce stops and tells you to turn Screen Sharing off and on again.
 
-If you go to a different app, Dolce keeps the connection for approximately 30 seconds. iOS does not let it stay longer. After that, Dolce connects again when you return.
+If you go to a different app without Picture in Picture, Dolce keeps the connection for approximately 30 seconds. iOS does not let it stay longer. After that, Dolce connects again when you return.
 
 High Performance mode needs UDP ports 5900 and 5901 open on your network. If the video does not arrive in 5 seconds, Dolce uses Standard mode. This occurs, for example, when two devices connect through the same VPN gateway. If you use a Tailscale subnet router, install Tailscale on the Mac and use the Tailscale address of the Mac in Dolce.
 
 ## Security
 
 > [!WARNING]
-> Without SSH, Standard mode encrypts only the login. Other people on the network can read your screen and the keys that you press. If you do not control the network, turn on SSH or use a VPN.
-
-To encrypt all data in Standard mode:
-
-1. On the Mac, open **System Settings > General > Sharing** and turn on **Remote Login**. Make sure that it allows access for your user.
-2. In Dolce, edit the Mac and turn on **Encrypt Standard Mode**.
-
-Dolce then logs in through SSH with the same user name and password. It saves the SSH key of the Mac at the first connection. If the key is different later, Dolce does not send the password and tells you.
+> Standard mode encrypts only the login. Other people on the network can read your screen and the keys that you press. If you do not control the network, use a VPN.
 
 Dolce keeps your password in the Keychain of your device. It also saves the last picture of the Mac screen on your device. If you delete the Mac, Dolce deletes the picture.
 
@@ -161,7 +168,7 @@ You need Xcode 27.
 
 2. Open `Dolce.xcodeproj`, select your device and run the `Dolce` scheme.
 
-If Xcode cannot sign the app, add `APP_ID = your.bundle.id` to the same file. Use your own ID. The app, the widget and their App Group use it.
+If Xcode cannot sign the app, add `APP_ID = your.bundle.id` to the same file. Use your own ID. The app, the widget, the share extension and their App Group use it.
 
 To run the unit tests, select an iPhone simulator and press Command-U.
 

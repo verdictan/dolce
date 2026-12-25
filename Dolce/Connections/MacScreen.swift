@@ -5,6 +5,8 @@ extension EnvironmentValues {
 }
 
 struct MacScreen: View {
+    static let ratio: CGFloat = 1.6
+
     let picture: UIImage?
     let cornerRadius: CGFloat
     var transitionID: UUID?
@@ -27,7 +29,7 @@ struct MacScreen: View {
 
     private var screen: some View {
         Color(white: 0.115)
-            .overlay {
+            .overlay(alignment: .top) {
                 if let picture {
                     Image(uiImage: picture).resizable().scaledToFill().transition(.opacity)
                 } else {
@@ -37,15 +39,16 @@ struct MacScreen: View {
                         .fontWeight(.light)
                         .scaleEffect(0.25)
                         .foregroundStyle(.white.opacity(0.35))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
             .animation(.easeOut(duration: 0.25), value: picture == nil)
-            .aspectRatio(1.6, contentMode: .fit)
+            .aspectRatio(Self.ratio, contentMode: .fit)
             .clipShape(.rect(cornerRadius: cornerRadius))
             .overlay { RoundedRectangle(cornerRadius: cornerRadius).strokeBorder(.white.opacity(0.12)) }
             .contentShape(.rect(cornerRadius: cornerRadius))
             .contentShape(.contextMenuPreview, .rect(cornerRadius: cornerRadius))
             .contentShape(.hoverEffect, .rect(cornerRadius: cornerRadius))
-            .shadow(color: .black.opacity(0.22), radius: 30, y: 24)
+            .shadow(color: .black.opacity(0.18), radius: 10, y: 6)
     }
 }

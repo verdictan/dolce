@@ -8,6 +8,5 @@ enum RFBEvent: Sendable {
     case clipboard(Clipboard)
     case fileTransfer(UInt32, FileTransferUpdate)
     case displays([MacDisplay])
-    case identified(MacIdentity)
     case ended(any Error)
 }

@@ -16,8 +16,12 @@ final class RemoteSessionTests: XCTestCase {
         (screen, fixture, view) = (nil, nil, nil)
     }
 
-    private func start(usesHighPerformance: Bool = false, sshPort: UInt16? = nil) {
-        fixture = SessionFixture(usesHighPerformance: usesHighPerformance, sshPort: sshPort)
+    private func start(usesHighPerformance: Bool = false) {
+        fixture = SessionFixture(usesHighPerformance: usesHighPerformance)
+        show()
+    }
+
+    private func show() {
         screen = Screen()
         view = RemoteDisplayView(session: fixture.session)
         view.frame = screen.window.bounds
@@ -103,21 +107,6 @@ final class RemoteSessionTests: XCTestCase {
         waitUntil { fixture.allClients.count == 2 }
         XCTAssertFalse(client.request.usesHighPerformance)
         XCTAssertTrue(session.isStandardFallback)
-    }
-
-    func testTheSessionTrustsTheFirstIdentity() {
-        start(sshPort: 22)
-        XCTAssertEqual(client.request.sshEndpoint, .hostPort(host: "127.0.0.1", port: 22))
-        XCTAssertNil(client.request.identity)
-        fixture.post(.identified(MacIdentity(key: "ssh-ed25519 AAAA")))
-        client.request.onEvent(.ended(RFBError.identityChanged))
-        waitUntil { session.hasNewIdentity }
-        XCTAssertTrue(session.phase.isFailed)
-        session.connect()
-        XCTAssertFalse(session.hasNewIdentity)
-        XCTAssertEqual(client.request.identity?.key, "ssh-ed25519 AAAA")
-        session.trustNewIdentity()
-        XCTAssertNil(client.request.identity)
     }
 
     func testALongSessionCountsForARating() throws {
@@ -335,6 +324,105 @@ final class RemoteSessionTests: XCTestCase {
         session.toggleSticky(.option)
         XCTAssertEqual(session.stickyModifiers, [])
         XCTAssertEqual(client.take(), [key(0xFFE7, true), key(0xFFE7, false)])
+    }
+
+    func testDictationTypesOnlyFinalWords() throws {
+        start()
+        try fixture.connect()
+        session.toggleSticky(.command)
+        _ = fixture.client.take()
+        session.toggleDictation()
+        waitUntil { session.dictation.phase == .listening }
+        fixture.listener.hear("hy", isFinal: false)
+        waitUntil { session.dictation.heard == "hy" }
+        XCTAssertEqual(fixture.client.take(), [])
+        fixture.listener.hear("hi", isFinal: true)
+        waitUntil { session.dictation.heard.isEmpty }
+        XCTAssertEqual(fixture.client.take(), [
+            key(ModifierKey.command.keysym, false), key(0x68, true), key(0x68, false), key(0x69, true), key(0x69, false),
+        ])
+        session.toggleDictation()
+        waitUntil { !session.dictation.isOn }
+        XCTAssertNil(session.dictation.failure)
+    }
+
+    func testDictationEndsWithTheSession() throws {
+        start()
+        session.toggleDictation()
+        XCTAssertFalse(session.dictation.isOn, "There is no Mac yet")
+        try fixture.connect()
+        session.toggleDictation()
+        session.setViewOnly(true)
+        XCTAssertFalse(session.dictation.isOn)
+        session.toggleDictation()
+        XCTAssertFalse(session.dictation.isOn)
+    }
+
+    func testDictationFailure() throws {
+        start()
+        try fixture.connect()
+        session.toggleDictation()
+        fixture.listener.fail(DictationError.noMicrophone)
+        waitUntil { !session.dictation.isOn }
+        XCTAssertEqual(session.dictation.failure, DictationError.noMicrophone.localizedDescription)
+    }
+
+    func testSharedTextWaitsForItsMac() throws {
+        fixture = SessionFixture()
+        try fixture.inbox.add(SharedContent(mac: UUID(), text: "for a different Mac"))
+        try fixture.inbox.add(SharedContent(mac: session.mac.id, text: "https://example.com"))
+        show()
+        fixture.client.request.onEvent(.connected(name: "Studio", try FrameStore(width: 100, height: 60)))
+        waitUntil { session.files.notice == .readyToPaste }
+        XCTAssertTrue(fixture.client.take().contains(AppleMessage.clipboard(Clipboard(text: "https://example.com"))))
+        XCTAssertEqual(fixture.inbox.contents().map(\.text), ["for a different Mac"])
+        fixture.pasteboard.string = "older"
+        session.files.dismissNotice()
+        XCTAssertNil(session.files.notice)
+    }
+
+    func testPasteOfSharedContentKeepsTheMacClipboard() throws {
+        fixture = SessionFixture()
+        fixture.pasteboard.string = "on this device"
+        try fixture.inbox.add(SharedContent(mac: session.mac.id, text: "shared"))
+        show()
+        fixture.client.request.onEvent(.connected(name: "Studio", try FrameStore(width: 100, height: 60)))
+        waitUntil { session.files.notice == .readyToPaste }
+        _ = fixture.client.take()
+        session.pasteSharedContent()
+        XCTAssertEqual(fixture.client.take(), [
+            key(ModifierKey.command.keysym, true), key(Keysym.v, true), key(Keysym.v, false), key(ModifierKey.command.keysym, false),
+        ])
+    }
+
+    func testSharedFilesGoToTheMac() throws {
+        fixture = SessionFixture()
+        let content = SharedContent(mac: session.mac.id)
+        for (index, name) in ["Plan.txt", "Plan.txt"].enumerated() {
+            try Data("plan \(index)".utf8).write(to: fixture.inbox.makeFolder(for: content.id, index: index).appending(path: name))
+        }
+        XCTAssertEqual(fixture.inbox.contents(), [], "The files are not complete")
+        try fixture.inbox.add(content)
+        XCTAssertEqual(fixture.inbox.files(of: content).count, 2)
+        show()
+        fixture.client.request.onEvent(.connected(name: "Studio", try FrameStore(width: 100, height: 60)))
+        waitUntil { session.files.notice == .readyToPaste }
+        for index in 0...1 {
+            XCTAssertTrue(fixture.client.messages.contains { $0.range(of: Data("plan \(index)".utf8)) != nil })
+        }
+        XCTAssertEqual(fixture.inbox.contents(), [])
+    }
+
+    func testSharedContentAsksForItsMacOneTime() throws {
+        fixture = SessionFixture()
+        let (first, second) = (UUID(), UUID())
+        try fixture.inbox.add(SharedContent(mac: first, date: .now - 60, text: "a"))
+        try fixture.inbox.add(SharedContent(mac: second, text: "b"))
+        XCTAssertEqual(fixture.inbox.takeRequest(), second)
+        XCTAssertNil(fixture.inbox.takeRequest())
+        XCTAssertEqual(fixture.inbox.contents().map(\.mac), [first, second])
+        XCTAssertEqual(fixture.inbox.contents(at: .now + 25 * 60 * 60), [])
+        XCTAssertEqual(fixture.inbox.contents(), [], "Old contents go away")
     }
 
     func testViewOnlySendsNothing() throws {

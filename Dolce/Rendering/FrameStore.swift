@@ -1,3 +1,4 @@
+import CoreVideo
 import Metal
 import Synchronization
 
@@ -48,6 +49,14 @@ final class FrameStore: Desktop, @unchecked Sendable {
         // New GPU memory contains random colors. Thus, make the buffer black first.
         markChanged(bounds)
         _ = presentChanges()
+    }
+
+    /// An update can write at the same time. The subsequent picture then corrects this one.
+    func smallPicture() -> CVPixelBuffer? {
+        SmallPicture.make(width: columns, height: rows) { x, y in
+            let pixel = pixels[y * columns + x]
+            return SIMD3(Int32(pixel >> 16 & 0xFF), Int32(pixel >> 8 & 0xFF), Int32(pixel & 0xFF))
+        }
     }
 
     func markChanged(_ rectangle: PixelRectangle) {

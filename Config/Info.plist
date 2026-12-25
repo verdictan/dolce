@@ -22,11 +22,14 @@
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_rfb._tcp</string>
-		<string>_ssh._tcp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Dolce uses your local network to find Macs and to connect to them.</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
 </dict>
 </plist>

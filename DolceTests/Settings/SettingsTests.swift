@@ -148,7 +148,7 @@ final class QuickConnectTests: XCTestCase {
 
     func testIntent() async throws {
         let mac = OfferedMac(id: UUID(), name: "a")
-        _ = try await ConnectToMac(mac: MacEntity(mac)).perform()
+        _ = try await ConnectToMac(MacEntity(mac)).perform()
         XCTAssertEqual(QuickConnect.shared.take(), mac.id)
     }
 }

@@ -1,3 +1,3 @@
-"Connect to ${mac} with ${applicationName}" = "Se connecter à ${mac} avec ${applicationName}";
-"Connect to my Mac with ${applicationName}" = "Se connecter à mon Mac avec ${applicationName}";
-"Open ${mac} in ${applicationName}" = "Ouvrir ${mac} dans ${applicationName}";
+"Connect to ${computer} with ${applicationName}" = "Se connecter à ${computer} avec ${applicationName}";
+"Connect to my computer with ${applicationName}" = "Se connecter à mon ordinateur avec ${applicationName}";
+"Open ${computer} in ${applicationName}" = "Ouvrir ${computer} dans ${applicationName}";

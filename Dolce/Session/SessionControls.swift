@@ -67,7 +67,7 @@ struct SessionControls: View {
     }
 
     private func keyboard(halves: SessionLayout.KeyboardHalves?) -> some View {
-        MacKeyboard(session: session, halves: halves, letters: session.letterLayout, stickyModifiers: session.stickyModifiers)
+        MacKeyboard(session: session, halves: halves, letters: session.letterLayout, stickyModifiers: session.stickyModifiers, isDictating: session.dictation.isOn)
     }
 
     private func hasSideControls(_ proxy: GeometryProxy) -> Bool { SessionLayout.hasSideControls(in: windowSize(proxy)) }

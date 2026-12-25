@@ -190,8 +190,8 @@ final class RemoteDisplayView: UIView {
         setNeedsRender()
     }
 
-    func picture(of desktop: any Desktop) async -> CGImage? {
-        await renderer.picture(of: desktop, maximumWidth: MacPictures.maximumWidth)
+    func picture(of desktop: any Desktop, maximumWidth: Int) async -> CGImage? {
+        await renderer.picture(of: desktop, maximumWidth: maximumWidth)
     }
 
     /// After a zoom, the Mac sends the picture with the correct detail.

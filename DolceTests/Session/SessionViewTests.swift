@@ -147,7 +147,7 @@ final class SessionViewTests: XCTestCase {
         display.window.addSubview(RemoteDisplayView(session: session))
         waitUntil { fixture.allClients.count == 1 }
         screen = Screen(VStack { 
-            ShortcutsMenuItems(session: session, failure: Binding { nil } set: { self.calls.append($0 ?? "") })
+            ShortcutsMenuItems(session: session, failure: Binding { nil } set: { self.calls.append($0 ?? "") }, editTexts: {})
          })
         func messages(_ title: String) -> [Data] {
             _ = fixture.client.take()
@@ -218,6 +218,15 @@ final class SessionViewTests: XCTestCase {
         XCTAssertEqual(MacShortcutList(defaults: fixture.storage.defaults).shortcuts, session.shortcuts.shortcuts)
         XCTAssertEqual(MacShortcut(keysym: Keysym.f1 + 4, modifiers: Set(ModifierKey.allCases)).title, "⌃⌥⇧⌘F5")
         XCTAssertEqual(Set(MacShortcut.keys.map(\.keysym)).count, MacShortcut.keys.count)
+    }
+
+    func testSavedTexts() {
+        fixture = SessionFixture()
+        session.savedTexts.texts = [SavedText(text: "ada@example.com\nLondon"), SavedText(name: "Greeting", text: "Hello")]
+        screen = Screen(SavedTextsView(list: session.savedTexts), size: CGSize(width: 402, height: 1200))
+        screen.waitFor("Greeting")
+        XCTAssertEqual(session.savedTexts.texts.map(\.title), ["ada@example.com", "Greeting"])
+        XCTAssertEqual(SavedTextList(defaults: fixture.storage.defaults).texts, session.savedTexts.texts)
     }
 
     func testAppShortcuts() {
