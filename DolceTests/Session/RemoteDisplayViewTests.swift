@@ -290,21 +290,17 @@ final class RemoteDisplayViewTests: XCTestCase {
     }
 
     func testThePractice() {
-        let (pan, tap) = (FakePan(), FakeTap())
+        fixture.hasHardwareKeyboard = false
         session.startGestureLessons()
+        session.beginGestures()
+        fixture.post(.cursorShape(pointer(textSpans)))
+        tapAndWait()
+        XCTAssertFalse(session.isKeyboardVisible, "The keyboard has its own step")
+        XCTAssertFalse(session.isLessonDone)
+        let pan = FakePan()
         pan.delta = CGPoint(x: 70, y: 0)
         call("handleSlide", pan)
-        XCTAssertEqual(session.gestureLesson, .scroll)
-        pan.delta = CGPoint(x: 0, y: 70)
-        call("handleTwoFingerPan", pan)
-        XCTAssertEqual(session.gestureLesson, .click)
-        _ = fixture.client.take()
-        call("handleSecondaryTap", tap)
-        XCTAssertEqual(session.gestureLesson, .click)
-        call("handleTap", tap)
-        call("handleSecondaryTap", tap)
-        XCTAssertEqual(session.gestureLesson, .openKeyboard)
-        XCTAssertEqual(buttons().filter { $0 != 0 }.count, 3, "The practice clicks work")
+        XCTAssertTrue(session.isLessonDone)
     }
 
     func testScroll() {

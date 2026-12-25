@@ -298,27 +298,22 @@ final class MacKeyboardTests: XCTestCase {
     // MARK: Lessons
 
     func testThePractice() {
-        session.isKeyboardVisible = true
+        fixture.hasHardwareKeyboard = false
         session.startGestureLessons()
-        for lesson in [GestureLesson.movePointer, .scroll] { session.practiced(lesson) }
-        _ = fixture.client.take()
-        tap(center(.leftButton))
-        XCTAssertEqual(session.gestureLesson, .rightClick)
-        tap(center(.rightButton))
-        XCTAssertEqual(session.gestureLesson, .type, "The keyboard is already open")
-        XCTAssertEqual(fixture.client.take().filter { $0[0] == 5 }.count, 4, "The practice clicks work")
-        tap(center(.hide))
+        for _ in 1...5 { session.skipLesson() }
         XCTAssertEqual(session.gestureLesson, .openKeyboard)
         session.isKeyboardVisible = true
         XCTAssertEqual(session.gestureLesson, .type)
-        tap(center(.character("a")))
-        XCTAssertEqual(session.gestureLesson, .slideOverKeys)
-        XCTAssertEqual(keys(), stroke(0x61), "The practice key works")
+        tap(center(.hide))
+        XCTAssertEqual(session.gestureLesson, .openKeyboard)
+        session.isKeyboardVisible = true
+        session.skipLesson()
         let finger = press(center(.character("f")))
         slide(finger, by: CGPoint(x: 12, y: 0))
         lift(finger)
-        XCTAssertEqual(session.gestureLesson, .finished)
+        XCTAssertTrue(session.isLessonDone)
         session.endGestureLessons()
+        XCTAssertNil(session.gestureLesson)
     }
 
     func testTheKeysAreInTheKeyboard() {

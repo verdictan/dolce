@@ -1,14 +1,12 @@
 import SwiftUI
 
-/// The first use of the trackpad gestures. Each step ends when the person does its gesture.
+/// The first use of the controls, on the demo Mac. Each step ends when the demo Mac reacts to its gesture.
 enum GestureLesson: Int, CaseIterable {
-    case movePointer, scroll, click, rightClick, openKeyboard, type, slideOverKeys, finished
-
-    static let stepCount = 6
+    case welcome, movePointer, scroll, click, rightClick, openKeyboard, type, slideOverKeys, finished
 
     var next: GestureLesson? { GestureLesson(rawValue: rawValue + 1) }
 
-    /// The step to open the keyboard shows only if the keyboard is closed. Thus, it has the number of the step after it.
+    /// The step to open the keyboard has the number of the step after it, because it shows only if the keyboard is closed.
     var step: Int? {
         switch self {
         case .movePointer: 1
@@ -17,35 +15,37 @@ enum GestureLesson: Int, CaseIterable {
         case .rightClick: 4
         case .openKeyboard, .type: 5
         case .slideOverKeys: 6
-        case .finished: nil
+        case .welcome, .finished: nil
         }
     }
 
-    var needsKeyboard: Bool { self == .type || self == .slideOverKeys }
+    var comesBeforeKeyboard: Bool { rawValue < Self.openKeyboard.rawValue }
 
     var title: LocalizedStringResource {
         switch self {
+        case .welcome: "Welcome to Dolce"
         case .movePointer: "Slide one finger on the picture"
-        case .scroll: "Slide two fingers"
-        case .click: "Tap to click"
-        case .rightClick: "Tap with two fingers to right-click"
-        case .openKeyboard: "Open the keyboard"
-        case .type: "Tap a key to type"
+        case .scroll: "Slide two fingers on the list"
+        case .click: "Tap a line in the list"
+        case .rightClick: "Tap with two fingers"
+        case .openKeyboard: "Tap the note"
+        case .type: "Type some text"
         case .slideOverKeys: "Slide over the keys"
-        case .finished: "That is all"
+        case .finished: "You are ready"
         }
     }
 
     var detail: LocalizedStringResource {
         switch self {
-        case .movePointer: "This is a demo Mac. The pointer goes to your finger and follows it."
-        case .scroll: "Up, down or sideways. This scrolls the window below your fingers."
-        case .click: "To drag, hold one finger, then slide."
-        case .rightClick: "You can also hold one finger, then lift it."
-        case .openKeyboard: "Tap the keyboard button. The keyboard also opens when you tap a text field."
+        case .welcome: "Control your Mac from this screen. Try the gestures on a demo Mac first."
+        case .movePointer: "The pointer goes to your finger and follows it."
+        case .scroll: "Move them up or down to scroll."
+        case .click: "A tap is a click. To drag, hold one finger, then slide."
+        case .rightClick: "This is a right-click. It opens a menu."
+        case .openKeyboard: "The keyboard opens when you tap a text field. You can also tap the keyboard button."
         case .type: "What you type appears in the note."
         case .slideOverKeys: "The keyboard is also a trackpad. Two fingers scroll. Click and Right are the mouse buttons."
-        case .finished: "To practice again, tap the gear and open the demo Mac."
+        case .finished: "On the Mac, open System Settings > General > Sharing. Then turn on Screen Sharing."
         }
     }
 }

@@ -8,5 +8,7 @@ enum RFBEvent: Sendable {
     case clipboard(Clipboard)
     case fileTransfer(UInt32, FileTransferUpdate)
     case displays([MacDisplay])
+    /// Only the demo Mac tells that it reacted to a gesture.
+    case practiced(GestureLesson)
     case ended(any Error)
 }

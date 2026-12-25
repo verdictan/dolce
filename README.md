@@ -14,10 +14,10 @@ Dolce connects to Screen Sharing, which is part of macOS. You do not install any
 
 1. On the Mac, open **System Settings > General > Sharing** and turn on **Screen Sharing**.
 2. Open Dolce on your device. If iOS asks for access to the local network, tap **Allow**.
-3. Under **On Your Network**, tap your Mac. If you do not see it, tap **+** and type its address.
+3. Tap **Add Mac**. Under **On Your Network**, tap your Mac. If you do not see it, type its address.
 4. Type the user name and password of your Mac account, then tap **Connect**.
 
-Next time, tap the picture of the Mac to connect. To change or delete a Mac, tap **Edit**.
+Next time, tap the picture of the Mac to connect. To change or delete a Mac, tap its name.
 
 All your Macs are in one grid. To find a Mac, type its name or address in the search field.
 

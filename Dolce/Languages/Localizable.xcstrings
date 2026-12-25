@@ -4,6 +4,9 @@
     "%@" : {
       "shouldTranslate" : false
     },
+    "%@ %@" : {
+      "shouldTranslate" : false
+    },
     "%@, port %@" : {
       "localizations" : {
         "de" : {
@@ -102,6 +105,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "另一台设备正在此Mac上使用高性能模式。"
+          }
+        }
+      }
+    },
+    "A tap is a click. To drag, hold one finger, then slide." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Tippen ist ein Klick. Zum Ziehen halte einen Finger und bewege ihn dann."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un toque es un clic. Para arrastrar, mantén un dedo y luego deslízalo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un toucher est un clic. Pour faire glisser, maintenez un doigt, puis déplacez-le."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タップするとクリックになります。ドラッグするには、1本指で長押ししてからスライドします。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轻点就是点按。要拖移，请按住一根手指，然后滑动。"
           }
         }
       }
@@ -1500,6 +1537,40 @@
         }
       }
     },
+    "Control your Mac from this screen. Try the gestures on a demo Mac first." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steuere deinen Mac von diesem Bildschirm aus. Probiere die Gesten zuerst auf einem Demo-Mac aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controla tu Mac desde esta pantalla. Prueba primero los gestos en un Mac de demostración."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contrôlez votre Mac depuis cet écran. Essayez d’abord les gestes sur un Mac de démonstration."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この画面からMacを操作できます。まずデモMacでジェスチャを試してみましょう。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用这块屏幕控制你的Mac。先在演示Mac上试试手势。"
+          }
+        }
+      }
+    },
     "Copy" : {
       "localizations" : {
         "de" : {
@@ -2251,6 +2322,40 @@
         }
       }
     },
+    "Dolce found a Mac on your network. Add it to connect." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dolce hat einen Mac in deinem Netzwerk gefunden. Füge ihn hinzu, um dich zu verbinden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dolce ha encontrado un Mac en tu red. Añádelo para conectarte."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dolce a trouvé un Mac sur votre réseau. Ajoutez-le pour vous connecter."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ネットワーク上にMacが見つかりました。追加すると接続できます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dolce在你的网络上找到了Mac。添加后即可连接。"
+          }
+        }
+      }
+    },
     "Dolce found no text in the picture of the Mac." : {
       "localizations" : {
         "de" : {
@@ -2825,6 +2930,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "End"
+          }
+        }
+      }
+    },
+    "End Practice" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übung beenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminar la práctica"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrêter l’exercice"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "練習を終了"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "结束练习"
           }
         }
       }
@@ -3883,6 +4022,40 @@
         }
       }
     },
+    "Login" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anmeldung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicio de sesión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connexion"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ログイン"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录"
+          }
+        }
+      }
+    },
     "Looking for Macs on your network" : {
       "localizations" : {
         "de" : {
@@ -4191,6 +4364,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "移动指针"
+          }
+        }
+      }
+    },
+    "Move them up or down to scroll." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewege sie zum Scrollen nach oben oder unten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muévelos hacia arriba o abajo para desplazar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déplacez-les vers le haut ou le bas pour faire défiler."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上下に動かすとスクロールします。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上下移动即可滚动。"
           }
         }
       }
@@ -4637,6 +4844,40 @@
         }
       }
     },
+    "Not Now" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht jetzt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora no"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus tard"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今はしない"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以后再说"
+          }
+        }
+      }
+    },
     "Note" : {
       "localizations" : {
         "de" : {
@@ -5075,6 +5316,108 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "可选"
+          }
+        }
+      }
+    },
+    "Options" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optionen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opciones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Options"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オプション"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选项"
+          }
+        }
+      }
+    },
+    "Options for %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optionen für %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opciones de %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Options de %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@のオプション"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@的选项"
+          }
+        }
+      }
+    },
+    "Or Enter an Address" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oder gib eine Adresse ein"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O introduce una dirección"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ou saisissez une adresse"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "またはアドレスを入力"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "或输入地址"
           }
         }
       }
@@ -5793,6 +6136,40 @@
         }
       }
     },
+    "Required" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erforderlich"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obligatorio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obligatoire"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "必須"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "必填"
+          }
+        }
+      }
+    },
     "Return" : {
       "localizations" : {
         "de" : {
@@ -6167,74 +6544,6 @@
         }
       }
     },
-    "Set Up" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Konfigurieren"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Configurar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Configurer"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "設定"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "设置"
-          }
-        }
-      }
-    },
-    "Set up %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ konfigurieren"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Configurar %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Configurer %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@を設定"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "设置%@"
-          }
-        }
-      }
-    },
     "Settings" : {
       "localizations" : {
         "de" : {
@@ -6473,36 +6782,36 @@
         }
       }
     },
-    "Skip" : {
+    "Skip Step" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Überspringen"
+            "value" : "Schritt überspringen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Omitir"
+            "value" : "Omitir este paso"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ignorer"
+            "value" : "Passer cette étape"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "スキップ"
+            "value" : "この手順をスキップ"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "跳过"
+            "value" : "跳过此步"
           }
         }
       }
@@ -6643,36 +6952,36 @@
         }
       }
     },
-    "Slide two fingers" : {
+    "Slide two fingers on the list" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bewege zwei Finger"
+            "value" : "Bewege zwei Finger über die Liste"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desliza dos dedos"
+            "value" : "Desliza dos dedos sobre la lista"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Faites glisser deux doigts"
+            "value" : "Faites glisser deux doigts sur la liste"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "2本指でスライド"
+            "value" : "リストを2本指でスライド"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "用两根手指滑动"
+            "value" : "用两根手指在列表上滑动"
           }
         }
       }
@@ -6918,6 +7227,40 @@
         }
       }
     },
+    "Start" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empezar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commencer"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "始める"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开始"
+          }
+        }
+      }
+    },
     "Stop" : {
       "localizations" : {
         "de" : {
@@ -7088,36 +7431,36 @@
         }
       }
     },
-    "Tap a key to type" : {
+    "Tap a line in the list" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tippe zum Schreiben auf eine Taste"
+            "value" : "Tippe auf eine Zeile in der Liste"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Toca una tecla para escribir"
+            "value" : "Toca una línea de la lista"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Touchez une touche pour écrire"
+            "value" : "Touchez une ligne de la liste"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "キーをタップして入力"
+            "value" : "リストの行をタップ"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "轻点按键以输入"
+            "value" : "轻点列表中的一行"
           }
         }
       }
@@ -7190,36 +7533,36 @@
         }
       }
     },
-    "Tap the keyboard button. The keyboard also opens when you tap a text field." : {
+    "Tap the note" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tippe auf die Tastaturtaste. Die Tastatur öffnet sich auch, wenn du auf ein Textfeld tippst."
+            "value" : "Tippe auf die Notiz"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Toca el botón del teclado. El teclado también se abre al tocar un campo de texto."
+            "value" : "Toca la nota"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Touchez le bouton du clavier. Le clavier s’ouvre aussi quand vous touchez un champ de texte."
+            "value" : "Touchez la note"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "キーボードボタンをタップします。テキスト欄をタップしても開きます。"
+            "value" : "メモをタップ"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "轻点键盘按钮。轻点文本栏时键盘也会打开。"
+            "value" : "轻点备忘录"
           }
         }
       }
@@ -7258,70 +7601,36 @@
         }
       }
     },
-    "Tap to click" : {
+    "Tap with two fingers" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zum Klicken tippen"
+            "value" : "Tippe mit zwei Fingern"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Toca para hacer clic"
+            "value" : "Toca con dos dedos"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Touchez pour cliquer"
+            "value" : "Touchez avec deux doigts"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "タップしてクリック"
+            "value" : "2本指でタップ"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "轻点即可点按"
-          }
-        }
-      }
-    },
-    "Tap with two fingers to right-click" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Für Rechtsklick mit zwei Fingern tippen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Toca con dos dedos para el clic derecho"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Touchez avec deux doigts pour un clic droit"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2本指でタップして右クリック"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用两根手指轻点以右键点按"
+            "value" : "用两根手指轻点"
           }
         }
       }
@@ -7428,36 +7737,36 @@
         }
       }
     },
-    "That is all" : {
+    "The keyboard opens when you tap a text field. You can also tap the keyboard button." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das war’s"
+            "value" : "Die Tastatur öffnet sich, wenn du auf ein Textfeld tippst. Du kannst auch auf die Tastaturtaste tippen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eso es todo"
+            "value" : "El teclado se abre cuando tocas un campo de texto. También puedes tocar el botón del teclado."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "C’est tout"
+            "value" : "Le clavier s’ouvre quand vous touchez un champ de texte. Vous pouvez aussi toucher le bouton du clavier."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "以上です"
+            "value" : "テキストフィールドをタップするとキーボードが開きます。キーボードボタンをタップしても開きます。"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "完成了"
+            "value" : "轻点文本栏时，键盘会打开。你也可以轻点键盘按钮。"
           }
         }
       }
@@ -8142,6 +8451,40 @@
         }
       }
     },
+    "The pointer goes to your finger and follows it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Zeiger springt zu deinem Finger und folgt ihm."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El puntero va a tu dedo y lo sigue."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le pointeur va à votre doigt et le suit."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ポインタが指の位置に移動し、指を追いかけます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "指针会移到手指所在位置并跟随手指。"
+          }
+        }
+      }
+    },
     "The port must be a number from 1 to 65535." : {
       "localizations" : {
         "de" : {
@@ -8240,6 +8583,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未收到来自Mac的视频。请确保防火墙或VPN未阻止UDP端口5900和5901。你也可以编辑Mac并选择“标准”。"
+          }
+        }
+      }
+    },
+    "This is a right-click. It opens a menu." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das ist ein Rechtsklick. Er öffnet ein Menü."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es un clic derecho. Abre un menú."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C’est un clic droit. Il ouvre un menu."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これは右クリックです。メニューが開きます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这是右键点按，会打开菜单。"
           }
         }
       }
@@ -8414,40 +8791,6 @@
         }
       }
     },
-    "This is a demo Mac. The pointer goes to your finger and follows it." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das ist ein Demo-Mac. Der Zeiger springt zu deinem Finger und folgt ihm."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este es un Mac de demostración. El puntero va a tu dedo y lo sigue."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Voici un Mac de démonstration. Le pointeur va à votre doigt et le suit."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "これはデモMacです。ポインタが指の位置に移動し、指を追いかけます。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这是演示Mac。指针会移到手指所在位置并跟随手指。"
-          }
-        }
-      }
-    },
     "Time to first picture" : {
       "localizations" : {
         "de" : {
@@ -8478,74 +8821,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "首个画面用时"
-          }
-        }
-      }
-    },
-    "To drag, hold one finger, then slide." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Halte zum Ziehen einen Finger und bewege ihn dann."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Para arrastrar, mantén un dedo y luego deslízalo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pour faire glisser un objet, maintenez un doigt, puis déplacez-le."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ドラッグするには、1本指で押さえてからスライドします。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "若要拖移，请按住一根手指，然后滑动。"
-          }
-        }
-      }
-    },
-    "To practice again, tap the gear and open the demo Mac." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Um noch einmal zu üben, tippe auf das Zahnrad und öffne den Demo-Mac."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Para volver a practicar, toca el engranaje y abre el Mac de demostración."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pour vous exercer à nouveau, touchez l’engrenage et ouvrez le Mac de démonstration."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "もう一度練習するには、歯車をタップしてデモMacを開きます。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "如需再次练习，请轻点齿轮并打开演示Mac。"
           }
         }
       }
@@ -8648,6 +8923,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无需Mac即可试用手势和键盘。"
+          }
+        }
+      }
+    },
+    "Type some text" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schreibe etwas"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe algo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écrivez quelque chose"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文字を入力"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "输入一些文字"
           }
         }
       }
@@ -8784,40 +9093,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "上"
-          }
-        }
-      }
-    },
-    "Up, down or sideways. This scrolls the window below your fingers." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nach oben, unten oder zur Seite. Das Fenster unter deinen Fingern scrollt."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Arriba, abajo o hacia los lados. Así se desplaza la ventana que está bajo tus dedos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vers le haut, le bas ou les côtés. La fenêtre sous vos doigts défile."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "上下左右に動かします。指の下のウインドウがスクロールします。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "上下或左右滑动，手指下方的窗口会滚动。"
           }
         }
       }
@@ -9026,6 +9301,40 @@
         }
       }
     },
+    "Welcome to Dolce" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Willkommen bei Dolce"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Te damos la bienvenida a Dolce"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bienvenue dans Dolce"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dolceへようこそ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "欢迎使用Dolce"
+          }
+        }
+      }
+    },
     "What you type appears in the note." : {
       "localizations" : {
         "de" : {
@@ -9094,36 +9403,36 @@
         }
       }
     },
-    "You can also hold one finger, then lift it." : {
+    "You are ready" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Du kannst auch einen Finger halten und dann anheben."
+            "value" : "Du kannst loslegen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "También puedes mantener un dedo y luego levantarlo."
+            "value" : "Todo listo"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vous pouvez aussi maintenir un doigt, puis le lever."
+            "value" : "Vous êtes prêt"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1本指で長押ししてから離すこともできます。"
+            "value" : "準備ができました"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你也可以按住一根手指，然后抬起。"
+            "value" : "准备就绪"
           }
         }
       }

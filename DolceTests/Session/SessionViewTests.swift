@@ -112,22 +112,46 @@ final class SessionViewTests: XCTestCase {
 
     func testGestureLessons() {
         showControls(width: 400, height: 700)
+        fixture.hasHardwareKeyboard = false
         XCTAssertNil(session.gestureLesson, "Only the demo Mac shows the lessons")
         session.startGestureLessons()
-        screen.waitFor("Slide one finger on the picture")
+        screen.waitFor("Welcome to Dolce")
+        screen.press("Start")
         session.practiced(.click)
-        XCTAssertEqual(session.gestureLesson, .movePointer)
+        XCTAssertFalse(session.isLessonDone, "This is not the gesture of the step")
         for (lesson, next) in [
-            (GestureLesson.movePointer, "2 of 6"), (.scroll, "Tap to click"), (.click, "4 of 6"), (.rightClick, "Open the keyboard"),
-            (.openKeyboard, "5 of 6"), (.type, "6 of 6"), (.slideOverKeys, "That is all"),
+            (GestureLesson.movePointer, "2 of 6"), (.scroll, "Tap a line in the list"), (.click, "4 of 6"), (.rightClick, "Tap the note"),
         ] {
             session.practiced(lesson)
+            XCTAssertTrue(session.isLessonDone)
+            XCTAssertEqual(session.gestureLesson, lesson, "The success shows first")
+            waitUntil { fixture.timing.sleeperCount > 0 }
+            fixture.timing.wake()
             screen.waitFor(next)
         }
+        screen.press("Skip Step")
+        XCTAssertTrue(session.isKeyboardVisible)
+        XCTAssertEqual(session.gestureLesson, .type)
+        screen.press("Skip Step")
+        screen.waitFor("6 of 6")
+        screen.press("Skip Step")
         screen.press("Keep Practicing")
         XCTAssertNil(session.gestureLesson)
         session.startGestureLessons()
-        screen.press("Skip")
+        XCTAssertFalse(session.isKeyboardVisible, "The keyboard has its own step")
+        screen.press("Not Now")
+        XCTAssertEqual(calls, ["close"])
+    }
+
+    func testLessonsWithAHardwareKeyboard() {
+        showControls(width: 400, height: 700)
+        session.startGestureLessons()
+        screen.press("Start")
+        screen.waitFor("1 of 5")
+        for _ in 1...4 { session.skipLesson() }
+        XCTAssertEqual(session.gestureLesson, .type)
+        session.skipLesson()
+        XCTAssertEqual(session.gestureLesson, .finished)
         screen.press("Go to Your Macs")
         XCTAssertEqual(calls, ["close"])
     }

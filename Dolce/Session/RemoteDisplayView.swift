@@ -464,7 +464,6 @@ final class RemoteDisplayView: UIView {
     func trackpadScrolled(by delta: CGPoint, phase: ScrollPhase) {
         if phase == .began { stopMotion() }
         session.scroll(by: delta, phase: phase)
-        practice(.scroll, by: delta)
     }
 
     private func practice(_ lesson: GestureLesson, by delta: CGPoint) {
@@ -675,14 +674,16 @@ final class RemoteDisplayView: UIView {
     override var canBecomeFirstResponder: Bool { true }
 
     private func openKeyboardAtStart() {
-        guard !hasOpenedKeyboard else { return }
+        guard !hasOpenedKeyboard, !session.mac.isDemo else { return }
         hasOpenedKeyboard = true
         openKeyboardWithoutHardwareKeyboard()
     }
 
     /// A hardware keyboard has its own keys.
     private func openKeyboardWithoutHardwareKeyboard() {
-        guard !session.isKeyboardVisible, !session.isViewOnly, !session.hasHardwareKeyboard() else { return }
+        guard !session.isKeyboardVisible, !session.isViewOnly, !session.hasHardwareKeyboard(),
+              session.gestureLesson?.comesBeforeKeyboard != true
+        else { return }
         session.isKeyboardVisible = true
         didOpenKeyboardAutomatically = true
     }

@@ -50,7 +50,8 @@ final class SavedMacTests: XCTestCase {
     }
 
     func testDraftOfADiscoveredMac() {
-        var draft = MacEditor.Draft(address: bonjour)
+        var draft = MacEditor.Draft()
+        draft.choose(bonjour)
         XCTAssertEqual(draft.title, "Studio")
         draft.name = ""
         XCTAssertEqual(draft.title, "Studio")

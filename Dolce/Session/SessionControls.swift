@@ -38,7 +38,8 @@ struct SessionControls: View {
         }
         .animation(reduceMotion ? .easeOut(duration: 0.2) : .snappy(duration: 0.3), value: session.showsControls)
         .animation(.easeOut(duration: 0.25), value: session.gestureLesson)
-        .sensoryFeedback(.success, trigger: session.gestureLesson) { $0 != nil && $1 != nil }
+        .animation(.snappy(duration: 0.25), value: session.isLessonDone)
+        .sensoryFeedback(.success, trigger: session.isLessonDone) { $1 }
         .onAppear(perform: session.desktopShown)
     }
 
@@ -52,7 +53,7 @@ struct SessionControls: View {
     private func splitKeyboard(_ halves: SessionLayout.KeyboardHalves) -> some View {
         keyboard(halves: halves)
             .overlay(alignment: .bottomLeading) {
-                lessonCard
+                lessonCard(isNarrow: true)
                     .frame(width: halves.right.minX - halves.left.maxX)
                     .padding(.bottom, 12)
                     .padding(.leading, halves.left.maxX)
@@ -60,9 +61,11 @@ struct SessionControls: View {
             .ignoresSafeArea()
     }
 
-    @ViewBuilder private var lessonCard: some View {
+    private var lessonCard: some View { lessonCard(isNarrow: false) }
+
+    @ViewBuilder private func lessonCard(isNarrow: Bool) -> some View {
         if let lesson = session.gestureLesson {
-            GestureLessonCard(lesson: lesson, session: session, close: close).transition(.opacity)
+            GestureLessonCard(lesson: lesson, session: session, isNarrow: isNarrow, close: close).transition(.opacity)
         }
     }
 

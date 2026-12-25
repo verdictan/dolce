@@ -186,10 +186,7 @@ final class MacKeyboardView: UIView {
                 let velocity = isCancelled ? .zero : axis?.part(of: track.velocity) ?? track.velocity
                 let gain = Self.scrollGain(track.velocity)
                 session.display?.trackpadScrollEnded(velocity: CGPoint(x: velocity.x * gain, y: velocity.y * gain))
-            case .button:
-                if !isCancelled, track.key == .leftButton { session.practiced(.click) }
-                if !isCancelled, track.key == .rightButton { session.practiced(.rightClick) }
-            case .pointer:
+            case .button, .pointer:
                 break
             }
         }
@@ -270,7 +267,6 @@ final class MacKeyboardView: UIView {
     // MARK: Keys
 
     private func activate(_ key: MacKey) {
-        if key != .hide, key != .dictate { session.practiced(.type) }
         switch key {
         case .character(let character):
             session.type(String(character))

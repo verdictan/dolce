@@ -13,6 +13,7 @@ final class RemoteSession: Identifiable {
     private static let answerTimeout: Duration = .seconds(8)
     private static let displayAnswerTimeout: Duration = .seconds(4)
     private static let displayChangeDelay: Duration = .milliseconds(400)
+    private static let lessonSuccessTime: Duration = .milliseconds(900)
     private static let localPointerPriority: Duration = .milliseconds(500)
     private static let log = Logger(subsystem: "dolce", category: "session")
 
@@ -48,7 +49,11 @@ final class RemoteSession: Identifiable {
         didSet {
             display?.keyboardVisibilityChanged()
             guard isKeyboardVisible != oldValue, let lesson = gestureLesson else { return }
-            if isKeyboardVisible { practiced(.openKeyboard) } else if lesson.needsKeyboard { gestureLesson = .openKeyboard }
+            if isKeyboardVisible, lesson == .openKeyboard {
+                show(.type)
+            } else if !isKeyboardVisible, practicesKeyboard, lesson == .type || lesson == .slideOverKeys {
+                show(.openKeyboard)
+            }
         }
     }
     var showsControls = false
@@ -60,6 +65,11 @@ final class RemoteSession: Identifiable {
     /// The camera housing is only on one side of an iPhone in landscape.
     var layoutInsets = UIEdgeInsets.zero
     private(set) var gestureLesson: GestureLesson? { didSet { display?.setNeedsRender() } }
+    /// The card shows the success for a moment.
+    private(set) var isLessonDone = false
+    /// A person with a hardware keyboard does not need the Dolce keyboard.
+    private var practicesKeyboard = true
+    var lessonCount: Int { practicesKeyboard ? 6 : 5 }
     var lastPicture: UIImage? { pictures[mac.id] }
     var isStandardFallback: Bool { mac.usesHighPerformance && !usesHighPerformance }
 
@@ -317,19 +327,43 @@ final class RemoteSession: Identifiable {
     }
 
     func practiced(_ lesson: GestureLesson) {
-        guard lesson == gestureLesson else { return }
-        gestureLesson = lesson.next
-        if gestureLesson == .openKeyboard, isKeyboardVisible { gestureLesson = .type }
+        guard lesson == gestureLesson, !isLessonDone else { return }
+        isLessonDone = true
+        Task { [weak self, timing] in
+            await timing.sleep(Self.lessonSuccessTime)
+            guard let self, gestureLesson == lesson, isLessonDone else { return }
+            showLesson(after: lesson)
+        }
     }
 
-    func skipGestureLessons() { gestureLesson = .finished }
+    func skipLesson() {
+        guard let gestureLesson else { return }
+        if gestureLesson == .openKeyboard { isKeyboardVisible = true } else { showLesson(after: gestureLesson) }
+    }
 
-    func endGestureLessons() { gestureLesson = nil }
+    func endGestureLessons() { show(nil) }
 
     func startGestureLessons() {
         hasShownLessons = true
         setViewOnly(false)
-        gestureLesson = .movePointer
+        practicesKeyboard = !hasHardwareKeyboard()
+        isKeyboardVisible = false
+        show(.welcome)
+    }
+
+    func beginGestures() { show(.movePointer) }
+
+    private func showLesson(after lesson: GestureLesson) {
+        switch lesson.next {
+        case .openKeyboard where isKeyboardVisible || !practicesKeyboard: show(.type)
+        case .slideOverKeys where !practicesKeyboard: show(.finished)
+        case let next: show(next)
+        }
+    }
+
+    private func show(_ lesson: GestureLesson?) {
+        isLessonDone = false
+        gestureLesson = lesson
     }
 
     private func retryLater() {
@@ -351,7 +385,7 @@ final class RemoteSession: Identifiable {
             lifecycle.pictureArrived()
             if firstPicture == nil { firstPicture = timing.now() }
             defaults.set(true, forKey: Self.knownMacKey(mac))
-            hasVirtualDisplay = usesHighPerformance
+            hasVirtualDisplay = usesHighPerformance || mac.isDemo
             if !usesHighPerformance, isKeyboardVisible, let filledPixels {
                 hasVirtualDisplay = true
                 client?.setDisplay(VirtualDisplay(filling: filledPixels))
@@ -378,6 +412,8 @@ final class RemoteSession: Identifiable {
             Self.log.debug(
                 "Video: \(statistics.megabitsPerSecond, format: .fixed(precision: 1)) Mbit/s, \(statistics.lossPercent, format: .fixed(precision: 1))% lost, \(statistics.addedDelay * 1000, format: .fixed(precision: 0)) ms added delay, \(statistics.keyFrameRequests) repairs"
             )
+        case .practiced(let lesson):
+            practiced(lesson)
         case .cursorShape(let shape):
             cursorShape = shape
             display?.cursorChanged()
@@ -451,7 +487,6 @@ final class RemoteSession: Identifiable {
     func click(_ button: PointerButtons) {
         setButtons(button)
         setButtons([])
-        practiced(button == .right ? .rightClick : .click)
     }
 
     func scroll(by delta: CGPoint, phase: ScrollPhase) {

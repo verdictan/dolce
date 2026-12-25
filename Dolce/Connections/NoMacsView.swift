@@ -2,6 +2,7 @@ import SwiftUI
 
 struct NoMacsView: View {
     let isBlocked: Bool
+    var hasFoundMacs = false
     let add: () -> Void
     let openDemo: () -> Void
 
@@ -15,6 +16,8 @@ struct NoMacsView: View {
         } description: {
             if isBlocked {
                 Text("Dolce needs access to your local network to find Macs.")
+            } else if hasFoundMacs {
+                Text("Dolce found a Mac on your network. Add it to connect.")
             } else {
                 Text("On the Mac, open System Settings > General > Sharing. Then turn on Screen Sharing.")
             }
@@ -24,15 +27,19 @@ struct NoMacsView: View {
             } else {
                 Button("Add Mac", action: add).buttonStyle(.glassProminent).controlSize(.large)
                 Button("Try the Demo Mac", action: openDemo).buttonStyle(.glass).controlSize(.large)
-                HStack(spacing: 8) {
-                    ProgressView()
-                    Text("Looking for Macs on your network")
-                }
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .padding(.top)
-                .accessibilityElement(children: .combine)
+                if !hasFoundMacs { MacSearchProgress().font(.subheadline).padding(.top) }
             }
         }
+    }
+}
+
+struct MacSearchProgress: View {
+    var body: some View {
+        HStack(spacing: 8) {
+            ProgressView()
+            Text("Looking for Macs on your network")
+        }
+        .foregroundStyle(.secondary)
+        .accessibilityElement(children: .combine)
     }
 }

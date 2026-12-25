@@ -13,10 +13,19 @@ extension MacEditor {
         var connectsAfterSaving = true
         private(set) var isSaved = false
 
-        init(address: SavedMac.Address? = nil) {
-            id = UUID()
+        init() { id = UUID() }
+
+        /// Without an address, the person types one.
+        mutating func choose(_ address: SavedMac.Address?) {
+            if name == discovered?.displayName { name = "" }
             discovered = address
-            name = address?.displayName ?? ""
+            if name.isEmpty { name = address?.displayName ?? "" }
+            if address != nil { host = "" }
+        }
+
+        var suggestedName: String? {
+            let host = host.trimmingCharacters(in: .whitespacesAndNewlines)
+            return discovered?.displayName ?? (host.isEmpty ? nil : host)
         }
 
         init(mac: SavedMac, password: String, connectsAfterSaving: Bool) {

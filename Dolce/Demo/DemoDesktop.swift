@@ -35,6 +35,7 @@ struct DemoDesktop {
     private var pointer = CGPoint.zero
     private var buttons: PointerButtons = []
     private var draggedItem: Item?
+    private var practicedLesson: GestureLesson?
 
     init(size: CGSize) {
         self.size = size
@@ -58,6 +59,11 @@ struct DemoDesktop {
     }
 
     // MARK: Input
+
+    mutating func takePracticedLesson() -> GestureLesson? {
+        defer { practicedLesson = nil }
+        return practicedLesson
+    }
 
     private func content(of item: Item) -> CGRect {
         let frame = frames[item]!
@@ -86,6 +92,7 @@ struct DemoDesktop {
         }
         if pressed.contains(.right) {
             menu = point
+            practicedLesson = .rightClick
             return true
         }
         if !newButtons.contains(.left) { draggedItem = nil }
@@ -116,16 +123,23 @@ struct DemoDesktop {
             draggedItem = item
         } else if item == .list {
             selectedRow = Int((pointer.y - content.minY + scrollOffset) / Self.rowHeight)
+            practicedLesson = .click
         }
     }
 
     mutating func scroll(by distance: CGFloat) {
         guard item(at: pointer) == .list else { return }
         let end = CGFloat(Self.rowCount) * Self.rowHeight - content(of: .list).height
+        let previous = scrollOffset
         scrollOffset = min(max(0, scrollOffset - distance), max(0, end))
+        if scrollOffset != previous { practicedLesson = .scroll }
     }
 
-    mutating func type(_ text: String) { note += text }
+    mutating func type(_ text: String) {
+        note += text
+        practicedLesson = .type
+    }
+
     mutating func deleteCharacter() { if !note.isEmpty { note.removeLast() } }
 
     // MARK: Drawing

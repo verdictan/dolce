@@ -37,7 +37,7 @@ final class DemoTests: XCTestCase {
         let store = try start()
         let before = readPixels(store.texture)
         for keysym in [0x48, 0x69, 0x78, Keysym.backspace, 0x0100_4E2D] { press(keysym) }
-        try log.expectFrame()
+        while true { if case .framePresented = try log.next() { break } }
         XCTAssertNotEqual(readPixels(store.texture), before)
         client.send(AppleMessage.clipboard(Clipboard(text: "!")))
         client.send(ClientMessage.key(ModifierKey.command.keysym, isDown: true))
@@ -73,5 +73,25 @@ final class DemoTests: XCTestCase {
         XCTAssertTrue(desktop.pointerChanged(to: CGPoint(x: 100, y: 200), buttons: .right))
         XCTAssertTrue(desktop.pointerChanged(to: CGPoint(x: 110, y: 250), buttons: .left))
         XCTAssertEqual(desktop.note, "", "The second command clears the note")
+    }
+
+    func testAStepNeedsAReactionOfTheDemoMac() {
+        var desktop = DemoDesktop(size: CGSize(width: 1000, height: 600))
+        let (note, list) = (CGPoint(x: 100, y: 200), CGPoint(x: 800, y: 200))
+        _ = desktop.pointerChanged(to: note, buttons: [])
+        desktop.scroll(by: -50)
+        XCTAssertNil(desktop.takePracticedLesson(), "The note does not scroll")
+        _ = desktop.pointerChanged(to: list, buttons: [])
+        desktop.scroll(by: 50)
+        XCTAssertNil(desktop.takePracticedLesson(), "The list is at its start")
+        desktop.scroll(by: -50)
+        XCTAssertEqual(desktop.takePracticedLesson(), .scroll)
+        _ = desktop.pointerChanged(to: list, buttons: .left)
+        XCTAssertEqual(desktop.takePracticedLesson(), .click)
+        _ = desktop.pointerChanged(to: list, buttons: .right)
+        XCTAssertEqual(desktop.takePracticedLesson(), .rightClick)
+        desktop.type("a")
+        XCTAssertEqual(desktop.takePracticedLesson(), .type)
+        XCTAssertNil(desktop.takePracticedLesson())
     }
 }

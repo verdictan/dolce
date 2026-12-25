@@ -15,34 +15,40 @@ struct MacCard: View {
         VStack(spacing: 0) {
             MacScreen(picture: pictures[mac.id], cornerRadius: 12, transitionID: mac.id, open: open)
                 .accessibilityLabel("Connect to \(mac.name)")
-                .contextMenu {
-                    MacMenu(
-                        open: open, openInNewWindow: supportsMultipleWindows ? { openWindow(value: mac.id) } : nil,
-                        edit: edit, delete: { isConfirmingDelete = true }
-                    )
-                }
+                .contextMenu { menu }
                 .task(id: mac.id) { await pictures.load(mac.id) }
                 .confirmationDialog("Delete \(mac.name)?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
                     Button("Delete", role: .destructive, action: delete)
                 } message: {
                     Text("Dolce removes the address, the password and the picture from this device. The Mac does not change.")
                 }
-            HStack(spacing: 5) {
-                Image(systemName: mac.usesHighPerformance ? "bolt.fill" : "display")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .accessibilityLabel(mac.usesHighPerformance ? "High Performance" : "Standard")
-                Text(mac.name)
-                    .font(sizeClass == .regular ? .headline : .subheadline.weight(.semibold))
-                    .lineLimit(1)
-                    .accessibilityAddTraits(.isHeader)
+            Menu { menu } label: {
+                VStack(spacing: 2) {
+                    Text("\(mac.name) \(arrow)")
+                        .font(sizeClass == .regular ? .headline : .subheadline.weight(.semibold))
+                        .lineLimit(2)
+                    if sizeClass == .regular {
+                        Text(mac.address.summary).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .top)
+                .contentShape(.rect)
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Options for \(mac.name)")
             .padding(.top, 8)
-            Button("Edit", action: edit)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .accessibilityLabel("Edit \(mac.name)")
-                .buttonStyle(QuietButtonStyle())
         }
+    }
+
+    private var arrow: Text {
+        Text(Image(systemName: "chevron.down")).font(.caption2.bold()).foregroundStyle(.secondary)
+    }
+
+    private var menu: some View {
+        MacMenu(
+            open: open, openInNewWindow: supportsMultipleWindows ? { openWindow(value: mac.id) } : nil,
+            edit: edit, delete: { isConfirmingDelete = true }
+        )
     }
 }

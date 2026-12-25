@@ -28,27 +28,18 @@ struct MacsView: View {
         return browser.nearby.filter { !saved.contains($0) }
     }
 
-    private var isEmpty: Bool { store.macs.isEmpty && nearby.isEmpty }
-
     var body: some View {
         let search = search.trimmingCharacters(in: .whitespaces)
         let macs = store.macs.filter { $0.matches(search) }
-        let foundNearby = nearby.filter { search.isEmpty || $0.displayName.localizedStandardContains(search) }
         Group {
             if store.isUnreadable {
                 UnreadableMacsView(delete: deleteUnreadableList)
-            } else if isEmpty {
-                NoMacsView(isBlocked: browser.isBlocked, add: addMac, openDemo: openDemo)
-            } else if macs.isEmpty, foundNearby.isEmpty {
+            } else if store.macs.isEmpty {
+                NoMacsView(isBlocked: browser.isBlocked, hasFoundMacs: !nearby.isEmpty, add: addMac, openDemo: openDemo)
+            } else if macs.isEmpty {
                 ContentUnavailableView.search(text: search)
             } else {
-                VStack {
-                    MacGrid(
-                        macs: macs, nearby: foundNearby, pictures: store.pictures, open: open,
-                        setUp: { editor = MacEditor.Draft(address: $0) }, edit: edit, delete: delete
-                    )
-                    if browser.isBlocked { LocalNetworkLink().padding(.bottom) }
-                }
+                MacGrid(macs: macs, pictures: store.pictures, open: open, edit: edit, delete: delete)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -56,7 +47,7 @@ struct MacsView: View {
             HStack(spacing: 12) {
                 barButton("Settings", "gearshape") { showsSettings = true }
                 Spacer(minLength: 0)
-                if !store.isUnreadable, !isEmpty {
+                if !store.isUnreadable, !store.macs.isEmpty {
                     MacSearchField(text: $search)
                     Spacer(minLength: 0)
                 }
@@ -78,7 +69,7 @@ struct MacsView: View {
             }
         }
         .sheet(item: $editor) { draft in
-            MacEditor(draft: draft) { mac, password in
+            MacEditor(draft: draft, nearby: nearby, isBlocked: browser.isBlocked) { mac, password in
                 try store.save(mac, password: password)
             } delete: {
                 try store.delete(id: draft.id)

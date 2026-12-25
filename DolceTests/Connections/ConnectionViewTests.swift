@@ -61,8 +61,8 @@ final class MacEditorTests: XCTestCase {
 
     override func tearDown() async throws { screen?.close() }
 
-    private func show(_ draft: MacEditor.Draft) {
-        screen = Screen(MacEditor(draft: draft) { mac, password in
+    private func show(_ draft: MacEditor.Draft, nearby: [SavedMac.Address] = []) {
+        screen = Screen(MacEditor(draft: draft, nearby: nearby) { mac, password in
             if let failure = self.failure { throw failure }
             self.saved.append((mac, password))
         } delete: {
@@ -75,7 +75,10 @@ final class MacEditorTests: XCTestCase {
     }
 
     private func field(_ label: String) -> UITextField? {
-        screen.views(UITextField.self).first { $0.accessibilityLabel == label || $0.placeholder == label }
+        screen.views(UITextField.self).first { field in
+            let isVisible = sequence(first: field as UIView, next: \.superview).allSatisfy { !$0.isHidden }
+            return isVisible && (field.accessibilityLabel == label || field.placeholder == label)
+        }
     }
 
     private func submit(_ field: UITextField) {
@@ -94,13 +97,11 @@ final class MacEditorTests: XCTestCase {
         show(MacEditor.Draft())
         waitUntil { screen.views(UITextField.self).count == 5 }
         let fields = screen.views(UITextField.self)
-        let (host, name, username, password) = (fields[0], fields[2], fields[3], fields[4])
+        let (host, username, password) = (fields[0], fields[1], fields[2])
         host.becomeFirstResponder()
         screen.layOut()
         host.insertText("10.0.0.2")
         submit(host)
-        waitUntil { name.isFirstResponder }
-        submit(name)
         waitUntil { username.isFirstResponder }
         username.insertText("ada")
         submit(username)
@@ -114,19 +115,40 @@ final class MacEditorTests: XCTestCase {
         XCTAssertEqual(finished, saved.map(\.mac))
     }
 
-    func testReturnMovesFromThePortToTheName() {
-        show(MacEditor.Draft())
-        waitUntil { screen.views(UITextField.self).count == 5 }
-        let fields = screen.views(UITextField.self)
-        fields[1].becomeFirstResponder()
-        submit(fields[1])
-        waitUntil { fields[2].isFirstResponder }
+    func testChooseANearbyMac() {
+        show(MacEditor.Draft(), nearby: [.bonjour(name: "Mini", type: "t", domain: "d"), .bonjour(name: "Office", type: "t", domain: "d")])
+        screen.press("Mini")
+        waitUntil { field("Name")?.text == "Mini" }
+        screen.press("Office")
+        waitUntil { field("Name")?.text == "Office" }
+        waitUntil { field("Port") == nil }
+        field("Address")?.becomeFirstResponder()
+        screen.layOut()
+        field("Address")?.insertText("10.0.0.2")
+        waitUntil { field("Port") != nil }
+        waitUntil { field("Name")?.text == "" }
+        screen.press("Office")
+        waitUntil { field("Address")?.text == "" }
+    }
+
+    func testABlockedNetwork() {
+        screen = Screen(MacEditor(draft: MacEditor.Draft(), isBlocked: true, save: { _, _ in }, delete: {}, onSaved: { _ in }))
+        screen.waitFor("Open Local Network Settings")
+    }
+
+    func testAChosenMacKeepsATypedName() {
+        var draft = MacEditor.Draft()
+        draft.name = "Work"
+        draft.choose(.bonjour(name: "Mini", type: "t", domain: "d"))
+        XCTAssertEqual(draft.name, "Work")
+        draft.choose(nil)
+        XCTAssertEqual(draft.name, "Work")
     }
 
     func testAnIncompleteDraftDoesNotSave() {
         show(MacEditor.Draft())
         waitUntil { screen.views(UITextField.self).count == 5 }
-        let password = screen.views(UITextField.self)[4]
+        let password = screen.views(UITextField.self)[2]
         password.becomeFirstResponder()
         screen.layOut()
         submit(password)
@@ -169,12 +191,13 @@ final class MacEditorTests: XCTestCase {
     }
 
     func testDiscoveredMacInStandardMode() {
-        var draft = MacEditor.Draft(address: .bonjour(name: "Mini", type: "_rfb._tcp", domain: "local."))
+        var draft = MacEditor.Draft()
+        draft.choose(.bonjour(name: "Mini", type: "_rfb._tcp", domain: "local."))
         draft.usesHighPerformance = false
         show(draft)
         screen.waitFor("Mini")
         screen.waitFor("The Mac screen goes blank when the Dolce keyboard opens. With a hardware keyboard, it stays on. Movement is much slower, and there is no sound. Only the login is encrypted. On other networks, use a VPN.")
-        XCTAssertEqual(screen.views(UITextField.self).count, 2)
+        XCTAssertEqual(screen.views(UITextField.self).count, 4, "The Mac needs no port")
         XCTAssertFalse(screen.shows("Delete Mac"))
         screen.press("Cancel")
     }
@@ -195,10 +218,10 @@ final class MacGridTests: XCTestCase {
         SavedMac(id: UUID(), name: name, address: .host(name, port: 5900), username: "a", usesHighPerformance: true)
     }
 
-    private func grid(_ macs: [SavedMac], _ nearby: [SavedMac.Address] = []) -> some View {
+    private func grid(_ macs: [SavedMac]) -> some View {
         MacGrid(
-            macs: macs, nearby: nearby, pictures: storage.pictures, open: { self.calls.append("open \($0.name)") },
-            setUp: { self.calls.append("set up \($0.displayName)") }, edit: { self.calls.append("edit \($0.name)") },
+            macs: macs, pictures: storage.pictures, open: { self.calls.append("open \($0.name)") },
+            edit: { self.calls.append("edit \($0.name)") },
             delete: { self.calls.append("delete \($0.name)") }
         )
     }
@@ -212,8 +235,7 @@ final class MacGridTests: XCTestCase {
                 grid(macs).environment(\.horizontalSizeClass, size.width > 500 ? .regular : .compact), size: size
             )
             for mac in macs { screen.press("Connect to \(mac.name)") }
-            screen.press("Edit Mac 9")
-            XCTAssertEqual(calls, macs.map { "open \($0.name)" } + ["edit Mac 9"])
+            XCTAssertEqual(calls, macs.map { "open \($0.name)" })
             let scroll = screen.views(UIScrollView.self)[0]
             XCTAssertLessThanOrEqual(scroll.contentSize.height, scroll.bounds.height + 1, "\(size)")
             screen.close()
@@ -227,13 +249,6 @@ final class MacGridTests: XCTestCase {
         XCTAssertEqual(frames[0].minY, frames[2].minY, accuracy: 1)
         XCTAssertEqual(frames[0].minX, frames[3].minX, accuracy: 1)
         XCTAssertGreaterThan(frames[3].minY, frames[0].maxY)
-    }
-
-    func testNearbyMacs() {
-        screen = Screen(grid([mac("One")], [.bonjour(name: "Two", type: "t", domain: "d")]))
-        screen.waitFor("Connect to One")
-        screen.press("Set up Two")
-        XCTAssertEqual(calls, ["set up Two"])
     }
 
     func testLargeText() {
@@ -318,11 +333,11 @@ final class MacsViewTests: XCTestCase {
 
     func testTheFirstLaunchShowsTheDemo() {
         _ = show(isFirstLaunch: true)
-        screen.waitFor("Slide one finger on the picture")
+        screen.waitFor("Welcome to Dolce")
         XCTAssertFalse(browser.isBrowsing, "The request for the local network must wait")
         XCTAssertTrue(storage.defaults.bool(forKey: "knowsControls"))
-        screen.press("Skip")
-        screen.press("Go to Your Macs")
+        screen.press("Start")
+        screen.press("End Practice")
         screen.waitFor("No Macs")
         waitUntil { browser.isBrowsing }
     }
@@ -343,29 +358,26 @@ final class MacsViewTests: XCTestCase {
         XCTAssertFalse(browser.isBrowsing)
     }
 
-    func testNearbyMacs() throws {
-        _ = try save("Saved")
+    func testNearbyMacsAreInTheForm() {
         _ = show()
+        screen.waitFor("Looking for Macs on your network")
         browser.show([.service(name: "Nearby", type: "_rfb._tcp", domain: "local.", interface: nil)])
-        browser.handle(.waiting(.dns(DNSServiceErrorType(kDNSServiceErr_PolicyDenied))))
-        screen.waitFor("Set up Nearby")
-        screen.waitFor("Open Local Network Settings")
-        screen.press("Set up Nearby")
+        screen.waitFor("Dolce found a Mac on your network. Add it to connect.")
+        screen.press("Add Mac")
+        screen.press("Nearby")
         screen.waitFor("Log in as you do on the Mac.")
     }
 
     func testSearch() throws {
         for name in ["Studio", "Laptop", "Mini", "Office"] { _ = try save(name) }
         _ = show()
-        browser.show([.service(name: "Nearby", type: "_rfb._tcp", domain: "local.", interface: nil)])
-        screen.waitFor("Set up Nearby")
+        screen.waitFor("Connect to Studio")
         let field = screen.views(UITextField.self)[0]
         field.becomeFirstResponder()
         screen.layOut()
         field.insertText("mini")
         waitUntil { !screen.shows("Connect to Studio") }
         XCTAssertTrue(screen.shows("Connect to Mini"))
-        XCTAssertFalse(screen.shows("Set up Nearby"))
         field.insertText("x")
         waitUntil { !screen.shows("Connect to Mini") }
         XCTAssertFalse(screen.shows("No Macs"))
@@ -433,7 +445,7 @@ final class MacsViewTests: XCTestCase {
         isConfirmed = false
         screen.press("Connect to Studio")
         waitUntil { confirmations == ["Connect to Studio"] }
-        screen.press("Edit Studio")
+        screen.pressInContextMenu("Edit")
         waitUntil { confirmations.count == 2 }
         screen.layOut()
         XCTAssertEqual(sessions.count, 0)
@@ -454,9 +466,11 @@ final class MacsViewTests: XCTestCase {
     func testEditAndDelete() throws {
         _ = try save("Studio")
         let store = show()
-        screen.press("Edit Studio")
+        screen.waitFor("Options for Studio")
+        screen.pressInContextMenu("Edit")
         screen.press("Save")
-        screen.press("Edit Studio")
+        waitUntil { !screen.shows("Save") }
+        screen.pressInContextMenu("Edit")
         screen.press("Delete Mac")
         screen.answerAlert("Delete Studio?", "Delete")
         XCTAssertEqual(store.macs, [])

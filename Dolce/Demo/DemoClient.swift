@@ -65,6 +65,7 @@ final class DemoClient: RemoteClient, @unchecked Sendable {
         queue.async { [self] in
             let point = CGPoint(x: CGFloat(x) / pixelsPerPoint, y: CGFloat(y) / pixelsPerPoint)
             if desktop.pointerChanged(to: point, buttons: buttons) { planDrawing() }
+            tellPractice()
             guard desktop.isPointerOverText != showsTextPointer else { return }
             showsTextPointer = desktop.isPointerOverText
             onEvent(.cursorShape(showsTextPointer ? .text : .arrow))
@@ -78,6 +79,7 @@ final class DemoClient: RemoteClient, @unchecked Sendable {
         case 4: handleKey(message.bigEndian(at: 4, as: UInt32.self), isDown: message[1] == 1)
         case 0x17:
             desktop.scroll(by: CGFloat(message.bigEndian(at: 30, as: Int32.self)))
+            tellPractice()
             planDrawing()
         case AppleMessage.pasteboard: copiedText = Self.text(in: message) ?? copiedText
         default: break
@@ -98,7 +100,12 @@ final class DemoClient: RemoteClient, @unchecked Sendable {
         } else if let character = Self.character(keysym), !heldModifiers.contains(ModifierKey.control.keysym) {
             desktop.type(String(character))
         }
+        tellPractice()
         planDrawing()
+    }
+
+    private func tellPractice() {
+        if let lesson = desktop.takePracticedLesson() { onEvent(.practiced(lesson)) }
     }
 
     private static func character(_ keysym: UInt32) -> Character? {
