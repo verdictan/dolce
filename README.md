@@ -29,7 +29,7 @@ Touch the picture to control the Mac directly. Use the black area around the pic
 | Click | Tap | Tap |
 | Right-click | Hold, or tap with two fingers | Tap with two fingers |
 | Drag an object | Drag one finger | Hold, then drag |
-| Scroll | Drag two fingers | Drag two fingers |
+| Scroll | Drag two fingers | Drag two fingers, or drag one finger on the right edge |
 | Zoom | Pinch | Pinch |
 | Move the zoomed picture | Drag three fingers | Drag three fingers |
 

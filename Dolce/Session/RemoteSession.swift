@@ -37,6 +37,7 @@ final class RemoteSession: Identifiable {
     }
     /// The black area below the picture, until the person uses it for the first time.
     private(set) var trackpadHintArea: CGRect?
+    private(set) var scrollStripArea: CGRect?
     var lastPicture: UIImage? { pictures[mac.id] }
     var isStandardFallback: Bool { mac.usesHighPerformance && !usesHighPerformance }
 
@@ -193,6 +194,10 @@ final class RemoteSession: Identifiable {
     func showTrackpadHint(in area: CGRect?) {
         let shown = knowsTrackpad ? nil : area
         if shown != trackpadHintArea { trackpadHintArea = shown }
+    }
+
+    func showScrollStrip(in area: CGRect?) {
+        if area != scrollStripArea { scrollStripArea = area }
     }
 
     func trackpadUsed() {

@@ -18,7 +18,7 @@ struct TrackpadHint: View {
                 .padding(.bottom, 10)
                 .accessibilityHidden(true)
             Text("Move the pointer from here.").foregroundStyle(.white.opacity(0.8))
-            Text("Tap to click. Scroll with two fingers.").font(.subheadline).foregroundStyle(.gray)
+            Text("Tap to click. Scroll on the right edge.").font(.subheadline).foregroundStyle(.gray)
         }
         .multilineTextAlignment(.center)
         .padding(.horizontal)

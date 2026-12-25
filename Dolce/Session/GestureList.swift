@@ -6,7 +6,7 @@ struct GestureList: View {
         row("Click", "Tap. On the picture, the click is at your finger.", "cursorarrow.click")
         row("Right-click", "Tap with two fingers. On the picture, you can also hold.", "contextualmenu.and.cursorarrow")
         row("Drag an object", "Drag on the picture. On the black area, hold first.", "hand.draw")
-        row("Scroll", "Drag two fingers.", "arrow.up.and.down")
+        row("Scroll", "Drag two fingers. Or drag one finger on the right edge of the black area.", "arrow.up.and.down")
         row("Zoom", "Pinch. To move the zoomed picture, drag three fingers.", "plus.magnifyingglass")
         row("Show the controls", "Tap the gray handle, or swipe it.", "line.3.horizontal")
         if UIDevice.current.userInterfaceIdiom == .pad {

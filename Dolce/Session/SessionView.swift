@@ -19,6 +19,7 @@ struct SessionView: View {
                 .accessibilityHidden(true)
             if session.phase.showsDesktop {
                 TrackpadHint(session: session)
+                ScrollStrip(area: session.scrollStripArea)
                 SessionControls(session: session, close: close)
                 FileExchangeNotice(files: session.files, timing: session.timing)
                 if session.isStandardFallback { StandardModeNotice(timing: session.timing) }

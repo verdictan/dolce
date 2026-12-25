@@ -8,6 +8,7 @@ final class RemoteDisplayView: UIView, UIKeyInput {
     private static let keyRepeatInterval: Duration = .milliseconds(35)
     private static let pinchThreshold: CGFloat = 0.1
     private static let smallestHintHeight: CGFloat = 120
+    private static let stripWidth: CGFloat = 44
     private static let detailDelay: Duration = .milliseconds(250)
 
     private let session: RemoteSession
@@ -31,6 +32,7 @@ final class RemoteDisplayView: UIView, UIKeyInput {
     private var detail: (scale: CGFloat, request: Task<Void, Never>)?
     private var lastDragLocation = CGPoint.zero
     private var isDirectTouch = true
+    private var isStripTouch = false
     private var pencil: UITouch?
 
     private var metalLayer: CAMetalLayer { layer as! CAMetalLayer }
@@ -177,6 +179,17 @@ final class RemoteDisplayView: UIView, UIKeyInput {
         let hint = CGRect(x: area.minX, y: picture.maxY, width: area.width, height: area.maxY - picture.maxY)
             .applying(CGAffineTransform(scaleX: 1 / contentScaleFactor, y: 1 / contentScaleFactor))
         session.showTrackpadHint(in: hint.height >= Self.smallestHintHeight ? hint : nil)
+        session.showScrollStrip(in: scrollStrip)
+    }
+
+    /// One finger scrolls on the right edge of the black area.
+    private var scrollStrip: CGRect? {
+        let points = CGAffineTransform(scaleX: 1 / contentScaleFactor, y: 1 / contentScaleFactor)
+        let (picture, area) = (viewport.visibleFrame.applying(points), viewport.area.applying(points))
+        let isBesidePicture = picture.maxX <= area.maxX - Self.stripWidth
+        let top = isTrackpadOnly || isBesidePicture ? area.minY : max(picture.maxY, area.minY)
+        let strip = CGRect(x: area.maxX - Self.stripWidth, y: top, width: Self.stripWidth, height: area.maxY - top)
+        return strip.height >= Self.smallestHintHeight ? strip : nil
     }
 
     // MARK: Motion
@@ -297,13 +310,16 @@ final class RemoteDisplayView: UIView, UIKeyInput {
 
     /// A touch on the picture is direct. A touch on the black area uses it as a trackpad.
     private func isDirect(at point: CGPoint) -> Bool {
-        let isTrackpadOnly = session.usesFullTrackpad
-            && window.map { SessionLayout.hasSideControls(in: $0.bounds.size) } == true
-        return !isTrackpadOnly && viewport.visibleFrame.contains(pixels(point))
+        !isTrackpadOnly && viewport.visibleFrame.contains(pixels(point))
+    }
+
+    private var isTrackpadOnly: Bool {
+        session.usesFullTrackpad && window.map { SessionLayout.hasSideControls(in: $0.bounds.size) } == true
     }
 
     private func beginTouch(at point: CGPoint) {
         isDirectTouch = isDirect(at: point)
+        isStripTouch = !isDirectTouch && scrollStrip?.contains(point) == true
         if !isDirectTouch { session.trackpadUsed() }
     }
 
@@ -331,6 +347,7 @@ final class RemoteDisplayView: UIView, UIKeyInput {
         let location = recognizer.location(in: self)
         let start = CGPoint(x: location.x - delta.x, y: location.y - delta.y)
         if recognizer.state == .began { beginTouch(at: start) }
+        if isStripTouch { return scrollOnStrip(by: delta.y, recognizer, speed: recognizer.velocity(in: self).y) }
         switch (isDirectTouch, recognizer.state) {
         case (false, .began), (false, .changed):
             let velocity = recognizer.velocity(in: self)
@@ -351,6 +368,11 @@ final class RemoteDisplayView: UIView, UIKeyInput {
     @objc private func handleHold(_ recognizer: UILongPressGestureRecognizer) {
         let location = recognizer.location(in: self)
         if recognizer.state == .began { beginTouch(at: location) }
+        if isStripTouch {
+            let distance = recognizer.state == .began ? 0 : location.y - lastDragLocation.y
+            lastDragLocation = location
+            return scrollOnStrip(by: distance, recognizer, speed: 0)
+        }
         switch (isDirectTouch, recognizer.state) {
         case (false, .began):
             lastDragLocation = location
@@ -432,6 +454,13 @@ final class RemoteDisplayView: UIView, UIKeyInput {
         session.scroll(by: takeDelta(recognizer), phase: ScrollPhase(recognizer.state))
         guard recognizer.state == .ended else { return }
         scrollMomentum = Momentum(velocity: recognizer.velocity(in: self))
+        setNeedsRender()
+    }
+
+    private func scrollOnStrip(by distance: CGFloat, _ recognizer: UIGestureRecognizer, speed: CGFloat) {
+        session.scroll(by: CGPoint(x: 0, y: distance), phase: ScrollPhase(recognizer.state))
+        guard recognizer.state == .ended else { return }
+        scrollMomentum = Momentum(velocity: CGPoint(x: 0, y: speed))
         setNeedsRender()
     }
 
