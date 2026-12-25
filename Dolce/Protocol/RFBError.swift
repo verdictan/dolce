@@ -25,6 +25,14 @@ enum RFBError: LocalizedError {
         }
     }
 
+    /// The Mac probably still runs the session, but its data does not arrive.
+    var isInterruption: Bool {
+        switch self {
+        case .networkLost, .noVideo: true
+        default: false
+        }
+    }
+
     var isNetworkFailure: Bool {
         switch self {
         case .unreachable, .timedOut, .disconnected, .networkLost: true

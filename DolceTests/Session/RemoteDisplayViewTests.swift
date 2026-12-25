@@ -1,3 +1,4 @@
+import GameController
 import UIKit
 import XCTest
 @testable import Dolce
@@ -139,7 +140,6 @@ final class RemoteDisplayViewTests: XCTestCase {
         let shape = CursorShape(width: 1, height: 1, hotspotX: 0, hotspotY: 0, premultipliedBGRA: [1])
         fixture.post(.cursorShape(shape), .framePresented)
         render(40)
-        XCTAssertNotNil(session.trackpadHintArea)
         view.setNeedsRender()
         view.traitOverrides.displayScale = 2
         view.updateTraitsIfNeeded()
@@ -168,49 +168,58 @@ final class RemoteDisplayViewTests: XCTestCase {
 
     // MARK: Touch
 
-    func testDragOnThePicture() {
+    func testThePointerFollowsTheFinger() {
         let pan = FakePan()
         (pan.place, pan.delta) = (place(60, 50), CGPoint(x: 20, y: 0))
-        call("handleDrag", pan)
+        call("handleSlide", pan)
         assertPointer(60, 50)
         (pan.fakeState, pan.place) = (.changed, place(70, 20))
-        call("handleDrag", pan)
+        call("handleSlide", pan)
         assertPointer(70, 20)
-        pan.fakeState = .ended
-        call("handleDrag", pan)
-        pan.fakeState = .possible
-        call("handleDrag", pan)
-        XCTAssertEqual(buttons(), [0, 1, 1, 1, 0])
-    }
-
-    func testDragOnTheBlackArea() {
-        let pan = FakePan()
-        (pan.place, pan.delta) = (black, CGPoint(x: 20, y: 10))
-        call("handleDrag", pan)
-        assertPointer(110, 55)
-        (pan.fakeState, pan.delta, pan.speed) = (.changed, CGPoint(x: -20, y: 0), CGPoint(x: 900, y: 0))
-        call("handleDrag", pan)
-        assertPointer(90, 55)
+        (pan.fakeState, pan.place) = (.ended, place(10, 10))
+        call("handleSlide", pan)
+        assertPointer(70, 20)
         XCTAssertEqual(buttons(), [0, 0])
-        XCTAssertTrue(fixture.storage.defaults.bool(forKey: "knowsTrackpad"))
     }
 
-    func testHold() {
+    func testTheBlackAreaGetsNoGestures() {
+        let touch = FakeTouch()
+        touch.kind = .direct
+        touch.place = place(50, 50)
+        XCTAssertTrue(view.gestureRecognizer(UITapGestureRecognizer(), shouldReceive: touch))
+        touch.place = black
+        XCTAssertFalse(view.gestureRecognizer(UITapGestureRecognizer(), shouldReceive: touch))
+    }
+
+    func testAHoldAndAReleaseIsARightClick() {
         let hold = FakeHold()
         hold.place = place(20, 30)
         call("handleHold", hold)
+        XCTAssertEqual(buttons(), [0])
+        (hold.fakeState, hold.place.x) = (.changed, hold.place.x + 4)
+        call("handleHold", hold)
+        hold.fakeState = .ended
+        call("handleHold", hold)
         assertPointer(20, 30)
-        XCTAssertEqual(buttons(), [0, 4, 0])
-        hold.place = black
+        XCTAssertEqual(buttons(), [4, 0])
+        hold.fakeState = .began
         call("handleHold", hold)
-        (hold.fakeState, hold.place) = (.changed, CGPoint(x: black.x + 20, y: black.y))
-        call("handleHold", hold)
-        assertPointer(30, 30)
         hold.fakeState = .cancelled
         call("handleHold", hold)
-        hold.fakeState = .possible
+        XCTAssertFalse(buttons().contains(4))
+    }
+
+    func testAHoldAndASlideDrags() {
+        let hold = FakeHold()
+        hold.place = place(20, 30)
         call("handleHold", hold)
-        XCTAssertEqual(buttons(), [1, 1, 0])
+        (hold.fakeState, hold.place) = (.changed, place(60, 40))
+        call("handleHold", hold)
+        assertPointer(60, 40)
+        XCTAssertEqual(session.buttons, .left)
+        hold.fakeState = .ended
+        call("handleHold", hold)
+        XCTAssertEqual(buttons(), [0, 1, 1, 0])
     }
 
     func testTaps() {
@@ -218,42 +227,123 @@ final class RemoteDisplayViewTests: XCTestCase {
         tap.place = place(10, 10)
         call("handleTap", tap)
         assertPointer(10, 10)
-        tap.place = black
+        tap.place = place(20, 20)
         call("handleSecondaryTap", tap)
-        assertPointer(10, 10)
-        XCTAssertEqual(buttons(), [0, 1, 0, 4, 0])
+        assertPointer(20, 20)
+        XCTAssertEqual(buttons(), [0, 1, 0, 0, 4, 0])
     }
 
-    func testFullTrackpad() {
-        screen.window.frame.size = CGSize(width: 800, height: 400)
-        view.frame = screen.window.bounds
-        view.layoutIfNeeded()
-        session.usesFullTrackpad = true
+    /// The widths of the rows are from the pointers of macOS.
+    private func pointer(_ spans: [Int]) -> CursorShape {
+        let width = spans.max()!
+        return CursorShape(
+            width: width, height: spans.count, hotspotX: 0, hotspotY: 0,
+            premultipliedBGRA: spans.flatMap { span in
+                (0..<width).map { abs($0 * 2 + 1 - width) < span ? 0xFF00_0000 : 0 }
+            }
+        )
+    }
+    private let textSpans = [7, 7, 5] + Array(repeating: 3, count: 12) + [5, 7, 7]
+
+    func testTextPointer() {
+        XCTAssertTrue(pointer(textSpans).isTextPointer)
+        XCTAssertTrue(pointer([10, 14, 16, 16, 14, 14, 10] + Array(repeating: 6, count: 24) + [10, 14, 14, 16, 16, 14, 10]).isTextPointer)
+        for other in [
+            [2, 3, 4, 5, 6, 7, 8, 9, 10, 10, 10, 8, 8, 8, 5, 4, 2],
+            [2, 4, 4, 6, 6, 8, 7, 12, 14, 14, 12, 6, 8, 7, 6, 6, 4, 4, 2],
+            [3, 3, 3, 3, 3, 3, 15, 15, 15, 3, 3, 3, 3, 3, 3],
+            [2, 4, 4, 4, 5, 7, 9, 11, 12, 16, 17, 17, 16, 15, 14, 13, 11, 10, 8, 4],
+            Array(repeating: 18, count: 7),
+        ] { XCTAssertFalse(pointer(other).isTextPointer, "\(other)") }
+    }
+
+    private func tapAndWait() {
+        waitUntil { fixture.timing.sleeperCount == 1 }
+        fixture.timing.wake()
+        waitUntil { fixture.timing.sleeperCount == 0 }
         let tap = FakeTap()
-        tap.place = CGPoint(x: 300, y: 200)
+        tap.place = place(10, 10)
         call("handleTap", tap)
-        assertPointer(100, 50)
+        waitUntil { fixture.timing.sleeperCount == 1 }
+        fixture.timing.wake()
+        waitUntil { fixture.timing.sleeperCount == 0 }
+        screen.layOut()
+    }
+
+    func testATapOnTextOpensTheKeyboard() {
+        fixture.hasHardwareKeyboard = false
+        fixture.post(.cursorShape(pointer(textSpans)))
+        tapAndWait()
+        XCTAssertTrue(session.isKeyboardVisible)
+    }
+
+    func testATapOnOtherContentOpensNoKeyboard() {
+        fixture.hasHardwareKeyboard = false
+        tapAndWait()
+        XCTAssertFalse(session.isKeyboardVisible)
+    }
+
+    func testAHardwareKeyboardKeepsTheKeyboardClosed() {
+        fixture.post(.cursorShape(pointer(textSpans)))
+        tapAndWait()
+        XCTAssertFalse(session.isKeyboardVisible)
+    }
+
+    func testThePractice() {
+        let (pan, tap) = (FakePan(), FakeTap())
+        session.repeatGestureLessons()
+        pan.delta = CGPoint(x: 70, y: 0)
+        call("handleSlide", pan)
+        XCTAssertEqual(session.gestureLesson, .scroll)
+        pan.delta = CGPoint(x: 0, y: 70)
+        call("handleTwoFingerPan", pan)
+        XCTAssertEqual(session.gestureLesson, .click)
+        _ = fixture.client.take()
+        call("handleSecondaryTap", tap)
+        XCTAssertEqual(session.gestureLesson, .click)
+        call("handleTap", tap)
+        call("handleSecondaryTap", tap)
+        XCTAssertEqual(session.gestureLesson, .openKeyboard)
+        XCTAssertEqual(buttons().filter { $0 != 0 }, [], "The practice clicks stay on this device")
     }
 
     func testScroll() {
         let pan = FakePan()
-        (pan.place, pan.delta) = (place(10, 10), CGPoint(x: 0, y: 5))
+        func scrolls() -> [Data] { fixture.client.take().filter { $0[0] == 0x17 } }
+        func scroll(_ messages: [(CGPoint, ScrollPhase)]) -> [Data] {
+            messages.map { AppleMessage.scroll(x: Int($0.x), y: Int($0.y), at: (10, 10), phase: $1) }
+        }
+        (pan.place, pan.delta) = (place(10, 10), CGPoint(x: 1, y: 5))
         call("handleTwoFingerPan", pan)
-        (pan.fakeState, pan.delta) = (.changed, CGPoint(x: 0, y: 6))
+        (pan.fakeState, pan.delta) = (.changed, CGPoint(x: 3, y: 6))
         call("handleTwoFingerPan", pan)
         (pan.fakeState, pan.delta) = (.ended, CGPoint(x: 0, y: 7))
         call("handleWheel", pan)
         assertPointer(10, 10)
-        let point = (Int(session.pointer.x), Int(session.pointer.y))
-        XCTAssertEqual(fixture.client.take().dropFirst(), [
-            AppleMessage.scroll(x: 0, y: 5, at: point, phase: .began),
-            AppleMessage.scroll(x: 0, y: 6, at: point, phase: .changed),
-            AppleMessage.scroll(x: 0, y: 7, at: point, phase: .ended),
-        ])
+        XCTAssertEqual(scrolls(), scroll([
+            (CGPoint(x: 0, y: 5), .began), (CGPoint(x: 0, y: 6), .changed), (CGPoint(x: 0, y: 7), .ended),
+        ]))
+        (pan.fakeState, pan.delta) = (.began, CGPoint(x: 5, y: 4))
+        call("handleTwoFingerPan", pan)
+        (pan.fakeState, pan.delta) = (.changed, CGPoint(x: 6, y: 1))
+        call("handleTwoFingerPan", pan)
+        XCTAssertEqual(scrolls(), scroll([(CGPoint(x: 5, y: 4), .began), (CGPoint(x: 6, y: 1), .changed)]))
+    }
+
+    func testAZoomAfterAScrollSendsNoScroll() {
+        let (pan, pinch) = (FakePan(), FakePinch())
+        pan.delta = CGPoint(x: 0, y: 20)
+        call("handleTwoFingerPan", pan)
+        pan.fakeState = .ended
+        call("handleTwoFingerPan", pan)
+        _ = fixture.client.take()
+        pinch.factor = 1.5
+        call("handlePinch", pinch)
+        XCTAssertEqual(fixture.client.take().filter { $0[0] == 0x17 }, [])
     }
 
     func testPinchAndPan() {
-        let (pinch, pan, tap) = (FakePinch(), FakePan(), FakeTap())
+        let (pinch, pan, hover) = (FakePinch(), FakePan(), FakeHover())
         pinch.place = place(100, 50)
         pinch.factor = 1.05
         call("handlePinch", pinch)
@@ -269,8 +359,8 @@ final class RemoteDisplayViewTests: XCTestCase {
         call("handlePinch", pinch)
         pan.delta = CGPoint(x: 40, y: 0)
         call("handleThreeFingerPan", pan)
-        tap.place = place(100, 50)
-        call("handleTap", tap)
+        hover.place = place(100, 50)
+        call("handleHover", hover)
         assertPointer(80, 25)
     }
 
@@ -285,7 +375,7 @@ final class RemoteDisplayViewTests: XCTestCase {
     }
 
     func testThePointerComesIntoViewAfterATrackpadMove() {
-        let (pinch, pan) = (FakePinch(), FakePan())
+        let pinch = FakePinch()
         pinch.factor = 1.2
         pinch.place = place(0, 0)
         call("handlePinch", pinch)
@@ -294,8 +384,7 @@ final class RemoteDisplayViewTests: XCTestCase {
         pinch.fakeState = .ended
         call("handlePinch", pinch)
         render(60)
-        (pan.place, pan.delta) = (black, CGPoint(x: 1000, y: 0))
-        call("handleDrag", pan)
+        view.trackpadMoved(by: CGPoint(x: 1000, y: 0), speed: 0)
         XCTAssertEqual(session.pointer.x, 199)
         let hover = FakeHover()
         hover.place = place(0, 4)
@@ -375,14 +464,20 @@ final class RemoteDisplayViewTests: XCTestCase {
     }
 
     func testKeyRepeat() {
+        waitUntil { fixture.timing.sleeperCount == 1 }
+        fixture.timing.wake()
+        waitUntil { fixture.timing.sleeperCount == 0 }
+        let earlier = fixture.timing.sleeps.count
         let letter = FakePress.make(.keyboardA, "a")
         view.pressesBegan([letter], with: nil)
         for count in 1...3 {
-            waitUntil { fixture.timing.sleeps.count == count && fixture.timing.sleeperCount == 1 }
+            waitUntil { fixture.timing.sleeps.count == earlier + count && fixture.timing.sleeperCount == 1 }
             fixture.timing.wake()
         }
-        waitUntil { fixture.timing.sleeps.count == 4 }
-        XCTAssertEqual(fixture.timing.sleeps, [.milliseconds(400)] + Array(repeating: .milliseconds(35), count: 3))
+        waitUntil { fixture.timing.sleeps.count == earlier + 4 }
+        XCTAssertEqual(
+            Array(fixture.timing.sleeps.dropFirst(earlier)), [.milliseconds(400)] + Array(repeating: .milliseconds(35), count: 3)
+        )
         view.pressesEnded([letter], with: nil)
         XCTAssertEqual(fixture.client.take(), Array(repeating: key(0x61, true), count: 4) + [key(0x61, false)])
         waitUntil { fixture.timing.sleeperCount == 0 }
@@ -390,37 +485,73 @@ final class RemoteDisplayViewTests: XCTestCase {
         XCTAssertEqual(fixture.client.take(), [])
     }
 
-    // MARK: Software keyboard
+    // MARK: Dolce keyboard
 
-    func testSoftwareKeyboard() {
-        XCTAssertTrue(view.hasText)
-        view.insertText("a")
-        view.deleteBackward()
-        XCTAssertEqual(fixture.client.take(), [
-            key(0x61, true), key(0x61, false), key(Keysym.backspace, true), key(Keysym.backspace, false),
-        ])
-        XCTAssertNotNil(view.inputView)
-        _ = view.resignFirstResponder()
-        session.isKeyboardVisible = true
-        XCTAssertTrue(view.isFirstResponder)
-        XCTAssertNil(view.inputView)
-        view.layoutIfNeeded()
-        XCTAssertTrue(view.resignFirstResponder())
-        waitUntil { !session.isKeyboardVisible }
+    private func announceHardwareKeyboard(_ isConnected: Bool) {
+        fixture.hasHardwareKeyboard = isConnected
+        NotificationCenter.default.post(name: isConnected ? .GCKeyboardDidConnect : .GCKeyboardDidDisconnect, object: nil)
     }
 
-    func testTextTraitsDoNotChange() {
-        view.autocorrectionType = .yes
-        view.autocapitalizationType = .words
-        view.spellCheckingType = .yes
-        view.smartQuotesType = .yes
-        view.smartDashesType = .yes
-        view.smartInsertDeleteType = .yes
-        XCTAssertEqual(view.autocorrectionType, .no)
-        XCTAssertEqual(view.autocapitalizationType, .none)
-        XCTAssertEqual(view.spellCheckingType, .no)
-        XCTAssertEqual(view.smartQuotesType, .no)
-        XCTAssertEqual(view.smartDashesType, .no)
-        XCTAssertEqual(view.smartInsertDeleteType, .no)
+    func testTheKeyboardFollowsTheHardwareKeyboard() {
+        XCTAssertFalse(session.isKeyboardVisible)
+        announceHardwareKeyboard(false)
+        XCTAssertTrue(session.isKeyboardVisible)
+        announceHardwareKeyboard(true)
+        XCTAssertFalse(session.isKeyboardVisible)
+        session.isKeyboardVisible = true
+        announceHardwareKeyboard(true)
+        XCTAssertTrue(session.isKeyboardVisible, "The person opened it")
+    }
+
+    func testTheKeyboardAtTheStart() {
+        let bare = SessionFixture(hasHardwareKeyboard: false)
+        let second = RemoteDisplayView(session: bare.session)
+        second.frame = screen.window.bounds
+        screen.window.addSubview(second)
+        XCTAssertTrue(bare.session.isKeyboardVisible)
+        waitUntil { bare.allClients.count == 1 }
+        second.removeFromSuperview()
+        bare.close()
+    }
+
+    private func turn(_ size: CGSize) {
+        screen.window.frame.size = size
+        view.frame = screen.window.bounds
+        view.layoutIfNeeded()
+    }
+
+    func testTheKeyboardStaysAfterATurn() {
+        announceHardwareKeyboard(false)
+        turn(CGSize(width: 800, height: 400))
+        screen.layOut()
+        XCTAssertTrue(session.isKeyboardVisible)
+        XCTAssertTrue(view.point(inside: CGPoint(x: 400, y: 200), with: nil))
+    }
+
+    func testStandardKeepsThePhysicalScreenWithAHardwareKeyboard() {
+        turn(CGSize(width: 500, height: 800))
+        waitUntil { fixture.timing.sleeperCount > 0 }
+        fixture.timing.wake()
+        screen.layOut()
+        XCTAssertEqual(fixture.client.displays, [])
+    }
+
+    func testTheKeyboardAsksForADisplay() throws {
+        announceHardwareKeyboard(false)
+        view.layoutIfNeeded()
+        waitUntil { fixture.timing.sleeperCount > 0 }
+        fixture.timing.wake()
+        waitUntil { fixture.client.displays.count == 1 }
+        XCTAssertEqual(fixture.client.displays[0], VirtualDisplay(filling: CGSize(
+            width: view.bounds.width * view.contentScaleFactor,
+            height: (view.bounds.height - SessionLayout.keyboardHeight(width: 400) - place(0, 0).y - view.safeAreaInsets.bottom)
+                * view.contentScaleFactor
+        )))
+    }
+
+    func testThePointerKeepsItsPlaceOnANewDesktop() throws {
+        session.movePointer(to: CGPoint(x: 150, y: 50))
+        fixture.post(.desktopReplaced(try FrameStore(width: 50, height: 40)))
+        assertPointer(37.5, 20)
     }
 }

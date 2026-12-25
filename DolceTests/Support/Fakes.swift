@@ -8,6 +8,7 @@ final class FakeClient: RemoteClient, @unchecked Sendable {
     private(set) var starts = 0
     private(set) var stops = 0
     private(set) var messages: [Data] = []
+    private(set) var displays: [VirtualDisplay] = []
 
     init(_ request: ClientRequest) { self.request = request }
 
@@ -16,6 +17,7 @@ final class FakeClient: RemoteClient, @unchecked Sendable {
     func send(_ message: Data) { messages.append(message) }
     func deliver(_ message: Data) async { send(message) }
     func setPictureScale(_ scale: Double) {}
+    func setDisplay(_ display: VirtualDisplay) { displays.append(display) }
     func sendPointer(x: Int, y: Int, buttons: PointerButtons) { send(ClientMessage.pointer(x: x, y: y, buttons: buttons)) }
 
     var interface: NWInterface.InterfaceType? { nil }
@@ -44,13 +46,23 @@ final class SessionFixture {
     let session: RemoteSession
     private let clientBox: Box
 
-    private final class Box { var clients: [FakeClient] = [] }
+    private final class Box {
+        var clients: [FakeClient] = []
+        var hasHardwareKeyboard = true
+    }
+
+    /// Without a hardware keyboard, the Dolce keyboard opens at the start.
+    var hasHardwareKeyboard: Bool {
+        get { clientBox.hasHardwareKeyboard }
+        set { clientBox.hasHardwareKeyboard = newValue }
+    }
 
     var allClients: [FakeClient] { clientBox.clients }
     var client: FakeClient { clientBox.clients.last! }
 
-    init(usesHighPerformance: Bool = false) {
+    init(usesHighPerformance: Bool = false, hasHardwareKeyboard: Bool = true) {
         let box = Box()
+        box.hasHardwareKeyboard = hasHardwareKeyboard
         clientBox = box
         let mac = SavedMac(
             id: UUID(), name: "Studio", address: .host("127.0.0.1", port: 5900), username: "ada",
@@ -58,12 +70,14 @@ final class SessionFixture {
         )
         session = RemoteSession(
             mac: mac, password: "secret", pictures: storage.pictures, defaults: storage.defaults, pasteboard: pasteboard,
-            timing: timing.timing
-        ) { request in
-            let client = FakeClient(request)
-            box.clients.append(client)
-            return client
-        }
+            timing: timing.timing,
+            makeClient: { request in
+                let client = FakeClient(request)
+                box.clients.append(client)
+                return client
+            },
+            hasHardwareKeyboard: { box.hasHardwareKeyboard }
+        )
     }
 
     func close() {

@@ -3,10 +3,10 @@ import UIKit
 /// Keeps the screen on while one or more windows show a session.
 @MainActor
 enum ScreenWake {
-    private static var sessions = 0 {
-        didSet { UIApplication.shared.isIdleTimerDisabled = sessions > 0 }
+    private static var sessions: Set<RemoteSession.ID> = [] {
+        didSet { UIApplication.shared.isIdleTimerDisabled = !sessions.isEmpty }
     }
 
-    static func begin() { sessions += 1 }
-    static func end() { sessions -= 1 }
+    static func begin(_ session: RemoteSession.ID) { sessions.insert(session) }
+    static func end(_ session: RemoteSession.ID) { sessions.remove(session) }
 }

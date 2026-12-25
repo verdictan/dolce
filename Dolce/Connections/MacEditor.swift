@@ -147,7 +147,7 @@ struct MacEditor: View {
                 if draft.usesHighPerformance {
                     Text("Smooth video, sound and full encryption. The Mac screen goes blank. If this mode is not available, Dolce uses Standard.")
                 } else {
-                    Text("The Mac screen stays on. Movement is much slower, and there is no sound. Only the login is encrypted. On other networks, use a VPN.")
+                    Text("The Mac screen goes blank when the Dolce keyboard opens. With a hardware keyboard, it stays on. Movement is much slower, and there is no sound. Only the login is encrypted. On other networks, use a VPN.")
                 }
             }
             .font(.subheadline)

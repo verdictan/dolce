@@ -22,6 +22,9 @@ final class RFBClient: RemoteClient, @unchecked Sendable {
     private let scale = Mutex(PictureScale(width: 1, height: 1))
     /// Input before the end of the login would damage the login messages.
     private let acceptsInput = Mutex(false)
+    private static let displayRefreshRate = 60
+    /// Only the Screen Sharing of Apple knows the display request. Other servers stop the connection.
+    private let makesDisplays = Mutex(false)
 
     init(
         endpoint: NWEndpoint, credentials: Credentials, visiblePixels: CGSize,
@@ -61,6 +64,11 @@ final class RFBClient: RemoteClient, @unchecked Sendable {
         if acceptsInput.withLock({ $0 }) { await stream.deliver(message) }
     }
 
+    func setDisplay(_ display: VirtualDisplay) {
+        guard acceptsInput.withLock({ $0 }), makesDisplays.withLock({ $0 }) else { return }
+        stream.send(display.configurationMessage(refreshRate: Self.displayRefreshRate))
+    }
+
     func setPictureScale(_ wanted: Double) {
         guard acceptsInput.withLock({ $0 }), let message = scale.withLock({ $0.change(to: wanted) }) else { return }
         stream.send(message)
@@ -75,7 +83,7 @@ final class RFBClient: RemoteClient, @unchecked Sendable {
     private func connect() throws -> FrameStore {
         try stream.open(timeout: Self.connectTimeout)
         let handshake = Handshake(stream: stream, credentials: credentials, dialect: .standard)
-        _ = try handshake.logIn()
+        _ = try handshake.logIn { banner in makesDisplays.withLock { $0 = banner == Handshake.Dialect.apple.rawValue } }
         let server = try handshake.openDesktop()
         let store = try FrameStore(width: server.width, height: server.height)
         eventForFirstFrame = .connected(name: String(decoding: server.name, as: UTF8.self), store)

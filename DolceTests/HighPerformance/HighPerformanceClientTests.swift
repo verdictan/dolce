@@ -118,6 +118,14 @@ final class HighPerformanceClientTests: XCTestCase {
 
     // MARK: Messages
 
+    func testANewDisplaySize() throws {
+        try connect()
+        client.setDisplay(display)
+        let tall = VirtualDisplay(width: 1600, height: 1700)
+        client.setDisplay(tall)
+        try expect(tall.configurationMessage(refreshRate: 120))
+    }
+
     func testOtherMessagesAndEncodings() throws {
         try connect()
         mac.send(Data([2]) + Data([3, 0, 0, 0]) + be32(4) + Data(count: 4))

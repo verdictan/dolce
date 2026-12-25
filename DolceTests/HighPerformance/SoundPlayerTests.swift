@@ -91,6 +91,9 @@ final class SoundPlayerTests: XCTestCase {
         output.startError = RFBError.timedOut
         play(SoundFixture.packets)
         XCTAssertEqual(output.buffers.count, 0)
+        XCTAssertEqual(output.starts, 1, "The next start is one second later")
+        for _ in 0..<3 { play(SoundFixture.packets) }
+        XCTAssertEqual(output.starts, 2)
         output.startError = nil
         player.stop()
         play(SoundFixture.packets)

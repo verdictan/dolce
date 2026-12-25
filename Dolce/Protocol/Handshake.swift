@@ -19,8 +19,9 @@ struct Handshake {
     let dialect: Dialect
 
     /// Gives the session key from the Apple login. A login with a VNC password has no key.
-    func logIn() throws -> [UInt8]? {
+    func logIn(onBanner: (String) -> Void = { _ in }) throws -> [UInt8]? {
         let banner = String(decoding: try stream.read(12), as: UTF8.self)
+        onBanner(banner)
         guard banner.hasPrefix("RFB 003.") else { throw RFBError.notScreenSharing }
         if dialect == .apple, banner != dialect.rawValue { throw RFBError.highPerformanceUnsupported }
         stream.send(Data(dialect.rawValue.utf8))

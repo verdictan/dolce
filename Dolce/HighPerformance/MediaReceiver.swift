@@ -11,7 +11,8 @@ final class MediaReceiver: @unchecked Sendable {
     private static let rateReportInterval = 0.05
     private static let aliveReportInterval = 1.0
     private static let statisticsInterval = 1.0
-    private static let repairInterval = 0.15
+    private static let shortestRepairWait = 0.15
+    private static let longestRepairWait = 2.4
     private static let maximumSilence = 10.0
     private static let maximumStartDelay = 5.0
 
@@ -41,6 +42,7 @@ final class MediaReceiver: @unchecked Sendable {
     private var meter = VideoMeter()
     private var estimator = RateEstimator()
     private var lastRepairRequest = 0.0
+    private var repairWait = shortestRepairWait
     private var lastVideoSignal = 0.0
     private var hasVideoSignal = false
     private var isShowing = true
@@ -145,6 +147,7 @@ final class MediaReceiver: @unchecked Sendable {
         decoder = VideoDecoder()
         stream = StripStream()
         meter = VideoMeter()
+        repairWait = Self.shortestRepairWait
         lastVideoSignal = now()
     }
 
@@ -175,10 +178,13 @@ final class MediaReceiver: @unchecked Sendable {
         switch result {
         case .incomplete:
             break
-        case .lost:
+        case .lost(let ended):
             repairIfNeeded(at: time)
+            // Without this report, the Mac sends the picture again at the full frame rate and fills the network.
+            if let ended { acknowledge(ended) }
         case .picture(let picture):
             if picture.isKeyFrame { lastRepairRequest = time }
+            if stream.isIntact { repairWait = Self.shortestRepairWait }
             try show(picture, arrival: time)
         }
     }
@@ -190,7 +196,7 @@ final class MediaReceiver: @unchecked Sendable {
 
     private func show(_ picture: CodedPicture, arrival: Double) throws {
         guard let composer else { return }
-        sendVideoControl(ReceiverReport.acknowledge(picture.order, from: video.source))
+        acknowledge(picture.order)
         guard isShowing, GraphicsAccess.isAllowed else { return }
         let (strip, timestamp, codedSize) = (picture.strip, picture.timestamp, picture.codedSize)
         try decoder.decode(picture) { [weak self] image in
@@ -204,8 +210,10 @@ final class MediaReceiver: @unchecked Sendable {
 
     private func repairIfNeeded(at time: Double) {
         guard composer != nil, !stream.isIntact, let source = stream.source,
-              time - lastRepairRequest >= Self.repairInterval else { return }
+              time - lastRepairRequest >= repairWait else { return }
         lastRepairRequest = time
+        // A key frame needs more time on a slow network. A new request before it arrives starts it again.
+        repairWait = min(repairWait * 2, Self.longestRepairWait)
         meter.keyFrameRequested()
         sendVideoControl(ReceiverReport.requestKeyFrame(of: source, from: video.source))
     }
@@ -215,6 +223,10 @@ final class MediaReceiver: @unchecked Sendable {
               let packet = soundDecryptor.decrypt(bytes), packet.payloadType == Self.soundPayload, !packet.payload.isEmpty
         else { return }
         player?.play(Data(packet.payload))
+    }
+
+    private func acknowledge(_ order: UInt16) {
+        sendVideoControl(ReceiverReport.acknowledge(order, from: video.source))
     }
 
     private func sendVideoControl(_ report: Data) { videoSocket.send(videoControl.protect(report)) }

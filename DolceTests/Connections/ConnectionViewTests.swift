@@ -152,7 +152,7 @@ final class MacEditorTests: XCTestCase {
     }
 
     func testAcknowledgements() {
-        screen = Screen(HelpView())
+        screen = Screen(HelpView(), size: CGSize(width: 402, height: 1800))
         screen.press("Acknowledgements")
         screen.waitFor("Permission is hereby granted")
     }
@@ -178,7 +178,7 @@ final class MacEditorTests: XCTestCase {
         draft.usesHighPerformance = false
         show(draft)
         screen.waitFor("Mini")
-        screen.waitFor("The Mac screen stays on. Movement is much slower, and there is no sound. Only the login is encrypted. On other networks, use a VPN.")
+        screen.waitFor("The Mac screen goes blank when the Dolce keyboard opens. With a hardware keyboard, it stays on. Movement is much slower, and there is no sound. Only the login is encrypted. On other networks, use a VPN.")
         XCTAssertEqual(screen.views(UITextField.self).count, 2)
         XCTAssertFalse(screen.shows("Delete Mac"))
         screen.press("Cancel")

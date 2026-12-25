@@ -58,9 +58,7 @@ final class SessionViewTests: XCTestCase {
         waitUntil { fixture.allClients.count == 2 }
         try fixture.connect(width: 200, height: 100)
         screen.waitFor("High Performance is not available.")
-        screen.waitFor("Move the pointer from here.")
-        waitUntil { fixture.timing.sleeperCount == 1 }
-        XCTAssertEqual(fixture.timing.sleeps, [.seconds(8)])
+        waitUntil { fixture.timing.sleeps.contains(.seconds(8)) }
         fixture.timing.wake()
         waitUntil { !screen.shows("High Performance is not available.") }
     }
@@ -100,7 +98,6 @@ final class SessionViewTests: XCTestCase {
         screen.press("Show Controls")
         XCTAssertTrue(session.showsControls)
         screen.waitFor("Shortcuts")
-        XCTAssertFalse(screen.shows("Use Full Screen as Trackpad"))
         screen.press("Disconnect")
         XCTAssertEqual(calls, ["close"])
         screen.press("Keyboard")
@@ -109,35 +106,41 @@ final class SessionViewTests: XCTestCase {
         XCTAssertFalse(session.isKeyboardVisible)
         screen.press("Hide Controls")
         XCTAssertFalse(session.showsControls)
+        screen.press("Keyboard")
+        XCTAssertTrue(session.isKeyboardVisible, "The button stays when the controls are closed")
+    }
+
+    func testGestureLessons() {
+        showControls(width: 400, height: 700)
+        screen.waitFor("Slide one finger on the picture")
+        session.practiced(.click)
+        XCTAssertEqual(session.gestureLesson, .movePointer)
+        for (lesson, next) in [
+            (GestureLesson.movePointer, "2 of 6"), (.scroll, "Tap to click"), (.click, "4 of 6"), (.rightClick, "Open the keyboard"),
+            (.openKeyboard, "5 of 6"), (.type, "6 of 6"), (.slideOverKeys, "That is all"),
+        ] {
+            session.practiced(lesson)
+            screen.waitFor(next)
+        }
+        waitUntil { fixture.timing.sleeperCount == 1 }
+        fixture.timing.wake()
+        waitUntil { session.gestureLesson == nil }
+        XCTAssertTrue(fixture.storage.defaults.bool(forKey: "knowsControls"))
+        session.desktopShown()
+        XCTAssertNil(session.gestureLesson, "The person knows the gestures")
+        session.repeatGestureLessons()
+        screen.press("Skip")
+        XCTAssertNil(session.gestureLesson)
     }
 
     func testSideControls() {
-        showControls(width: 400, height: 300)
+        showControls(width: 800, height: 400)
         screen.press("Show Controls")
-        screen.press("Use Full Screen as Trackpad")
-        XCTAssertTrue(session.usesFullTrackpad)
-        screen.press("Use Full Screen as Trackpad")
-        XCTAssertFalse(session.usesFullTrackpad)
-    }
-
-    func testKeyRow() {
-        fixture = SessionFixture()
-        let display = Screen()
-        let view = RemoteDisplayView(session: session)
-        display.window.addSubview(view)
-        waitUntil { fixture.allClients.count == 1 }
-        screen = Screen(KeyRow(session: session), size: CGSize(width: 1000, height: 300))
-        for (title, keysym) in [
-            ("Escape", Keysym.escape), ("Tab", Keysym.tab), ("Left", Keysym.left), ("Down", Keysym.down), ("Up", Keysym.up),
-            ("Right", Keysym.right),
-        ] {
-            _ = fixture.client.take()
-            screen.press(title)
-            XCTAssertEqual(fixture.client.take(), [key(keysym, true), key(keysym, false)], title)
-        }
-        screen.press("Command")
-        XCTAssertEqual(session.stickyModifiers, [.command])
-        display.close()
+        screen.press("Keyboard")
+        screen.waitFor("Hide Keyboard")
+        screen.waitFor("Slide one finger on the picture")
+        screen.press("Hide Keyboard")
+        XCTAssertFalse(session.isKeyboardVisible)
     }
 
     func testShortcuts() {

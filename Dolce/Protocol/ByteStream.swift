@@ -84,6 +84,12 @@ final class ByteStream: ByteReader, @unchecked Sendable {
         return result == .timedOut ? .timedOut : nil
     }
 
+    /// If the Mac stops the connection, the error is different or there is none.
+    static func isNetworkLoss(_ error: NWError?) -> Bool {
+        guard case .posix(let code) = error else { return false }
+        return [.ETIMEDOUT, .ENETDOWN, .ENETUNREACH, .EHOSTUNREACH].contains(code)
+    }
+
     func close() {
         connection.cancel()
     }
@@ -152,7 +158,8 @@ final class ByteStream: ByteReader, @unchecked Sendable {
         }
         mailbox.ready.wait()
         guard let data = mailbox.data, !data.isEmpty else {
-            throw queue.sync { hasLostNetwork } ? RFBError.networkLost : RFBError.disconnected
+            let isNetworkLost = Self.isNetworkLoss(mailbox.error) || queue.sync { hasLostNetwork }
+            throw isNetworkLost ? RFBError.networkLost : RFBError.disconnected
         }
         data.copyBytes(to: UnsafeMutableRawBufferPointer(start: storage + tail, count: data.count))
         tail += data.count

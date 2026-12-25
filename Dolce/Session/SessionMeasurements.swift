@@ -14,6 +14,13 @@ final class SessionMeasurements {
     private(set) var reconnections = 0
     private(set) var interface: NWInterface.InterfaceType?
 
+    /// The times from a key to the next picture. If other content moves on the Mac, that picture can come before the text.
+    private(set) var keyDelays: [Double] = []
+    var typicalKeyDelay: Double? { keyDelays.isEmpty ? nil : keyDelays.sorted()[keyDelays.count / 2] }
+
+    private static let keyCount = 100
+    private static let longestKeyWait = 2.0
+    @ObservationIgnored private var pressedKey: Double?
     @ObservationIgnored private var start: ContinuousClock.Instant?
     @ObservationIgnored private var frames = 0
     @ObservationIgnored private var delays = (sum: 0.0, count: 0)
@@ -37,7 +44,18 @@ final class SessionMeasurements {
     func reconnected() { reconnections += 1 }
     func frameShown() { frames += 1 }
 
-    func pictureShown(after delay: Double) {
+    func keyPressed(at time: Double) {
+        if let pressedKey, time - pressedKey < Self.longestKeyWait { return }
+        pressedKey = time
+    }
+
+    /// The times are in seconds of uptime.
+    func pictureShown(arrival: Double, appearance: Double) {
+        if let pressedKey, arrival > pressedKey {
+            self.pressedKey = nil
+            keyDelays = (keyDelays + [appearance - pressedKey]).suffix(Self.keyCount)
+        }
+        let delay = appearance - arrival
         delays.sum += delay
         delays.count += 1
         Profiling.signposter.emitEvent("Presented", "\(delay * 1000, format: .fixed(precision: 2)) ms")

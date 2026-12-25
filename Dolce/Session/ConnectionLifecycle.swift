@@ -8,6 +8,7 @@ struct ConnectionLifecycle: Equatable {
         case failed(String)
 
         var isConnecting: Bool { self == .connecting || self == .reconnecting }
+        var isFailed: Bool { if case .failed = self { true } else { false } }
         var showsDesktop: Bool { self == .connected || self == .reconnecting }
     }
 
@@ -71,6 +72,7 @@ struct ConnectionLifecycle: Equatable {
         phase = .connected
         wait = .mac
         busyRetries = 0
+        reconnectRetries = 0
     }
 
     mutating func frameArrived() { isWaitingForPicture = false }
@@ -78,7 +80,7 @@ struct ConnectionLifecycle: Equatable {
     mutating func end(with error: any Error) -> Recovery {
         let failure = error as? RFBError
         if isSuspended { return .close }
-        if case RFBError.networkLost = error, phase == .connected {
+        if let failure, failure.isInterruption, phase == .connected {
             wait = .network
             return .reconnect
         }

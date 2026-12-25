@@ -2,11 +2,13 @@ import SwiftUI
 
 struct GestureList: View {
     var body: some View {
-        row("Move the pointer", "Drag one finger on the black area.", "cursorarrow.motionlines")
-        row("Click", "Tap. On the picture, the click is at your finger.", "cursorarrow.click")
-        row("Right-click", "Tap with two fingers. On the picture, you can also hold.", "contextualmenu.and.cursorarrow")
-        row("Drag an object", "Drag on the picture. On the black area, hold first.", "hand.draw")
-        row("Scroll", "Drag two fingers. Or drag one finger on the right edge of the black area.", "arrow.up.and.down")
+        row("Move the pointer", "Slide one finger on the picture. The pointer follows your finger.", "cursorarrow.motionlines")
+        row("Click", "Tap the picture. The click is at your finger.", "cursorarrow.click")
+        row("Right-click", "Tap with two fingers, or hold one finger and lift it.", "contextualmenu.and.cursorarrow")
+        row("Drag an object", "Hold one finger, then slide.", "hand.draw")
+        row("Scroll", "Slide two fingers up, down or sideways. This scrolls the window below your fingers.", "arrow.up.and.down.and.arrow.left.and.right")
+        row("Open the keyboard", "Tap the keyboard button. The keyboard also opens when you tap a text field, if no hardware keyboard is connected.", "keyboard")
+        row("Use the keyboard as a trackpad", "Slide one finger over the keys to move the pointer, or two fingers to scroll. To drag, hold Click and slide a different finger.", "rectangle.and.hand.point.up.left")
         row("Zoom", "Pinch. To move the zoomed picture, drag three fingers.", "plus.magnifyingglass")
         row("Show the controls", "Tap the gray handle, or swipe it.", "line.3.horizontal")
         if UIDevice.current.userInterfaceIdiom == .pad {

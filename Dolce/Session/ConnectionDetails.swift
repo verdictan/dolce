@@ -18,6 +18,10 @@ struct ConnectionDetails: View {
                 if let delay = measurements.pictureDelay {
                     row("Picture delay", "\((delay * 1000).formatted(.number.precision(.fractionLength(1)))) ms")
                 }
+                if let typical = measurements.typicalKeyDelay, let slowest = measurements.keyDelays.max() {
+                    row("Key to picture", milliseconds(typical))
+                    row("Slowest key to picture", milliseconds(slowest))
+                }
                 row("Reconnections", "\(measurements.reconnections)")
             }
             if let video = measurements.video {
@@ -38,6 +42,10 @@ struct ConnectionDetails: View {
                 try? await Task.sleep(for: .seconds(1))
             }
         }
+    }
+
+    private func milliseconds(_ seconds: Double) -> String {
+        "\((seconds * 1000).formatted(.number.precision(.fractionLength(0)))) ms"
     }
 
     private var network: LocalizedStringKey {

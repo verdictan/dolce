@@ -24,33 +24,31 @@ struct VirtualDisplay: Equatable, Sendable {
         self.height = height
     }
 
-    /// Uses the exact pixels of the window if the Mac permits that size.
-    init(fitting window: CGSize) {
-        let (long, short) = (max(window.width, window.height), min(window.width, window.height))
-        let minimum = CGSize(
-            width: Self.minimumPoints.width * CGFloat(Self.density),
-            height: Self.minimumPoints.height * CGFloat(Self.density)
-        )
-        let growth = max(1, minimum.width / long, minimum.height / short)
-        let reduction = min(1, CGFloat(Self.largest.width) / (long * growth), CGFloat(Self.largest.height) / (short * growth))
+    /// A display with the shape of the area.
+    init(filling area: CGSize) {
+        let density = CGFloat(Self.density)
+        let growth = max(1, Self.minimumPoints.width * density / area.width, Self.minimumPoints.height * density / area.height)
+        let (long, short) = (max(area.width, area.height) * growth, min(area.width, area.height) * growth)
+        let reduction = min(1, CGFloat(Self.largest.width) / long, CGFloat(Self.largest.height) / short)
         func even(_ value: CGFloat) -> Int { Int((value * growth * reduction / 2).rounded()) * 2 }
         // If this remainder is 2, the strips from the Mac are two rows too short.
-        let height = even(short)
-        self.init(width: even(long), height: height % 64 == 2 ? height - 2 : height)
+        let height = even(area.height)
+        self.init(width: even(area.width), height: height % 64 == 2 ? height - 2 : height)
     }
 
     func configurationMessage(refreshRate: Int) -> Data {
         let modes = [self] + Self.presets
-        let largest = Self(width: modes.map(\.width).max()!, height: modes.map(\.height).max()!)
+        // The Mac keeps the first maximum. A smaller one would refuse a later turn of the device.
+        let maximum = Self(width: Self.largest.width, height: Self.largest.width)
 
         var descriptor = Data("Screen Sharing Virtual Display".utf8)
         descriptor.append(Data(count: 120 - descriptor.count))
         descriptor.append(bigEndian: Self.dynamicResolution | Self.freeRefreshRate)
         descriptor.append(bigEndian: UInt32(0))
-        for side in [largest.width, largest.height] {
+        for side in [maximum.width, maximum.height] {
             descriptor.append(bigEndian: Float(Double(side) * Self.millimetresPerPixel).bitPattern)
         }
-        for side in [largest.width, largest.height] { descriptor.append(bigEndian: UInt32(side)) }
+        for side in [maximum.width, maximum.height] { descriptor.append(bigEndian: UInt32(side)) }
         let (currentMode, preferredMode): (UInt16, UInt16) = (0, 0)
         descriptor.append(bigEndian: currentMode)
         descriptor.append(bigEndian: preferredMode)

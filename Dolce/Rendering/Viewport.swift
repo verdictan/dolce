@@ -107,7 +107,8 @@ struct Viewport {
     }
 
     private mutating func settle() {
-        center.x = settled(center.x, desktop: desktop.width, visible: area.width / scale)
+        let visibleWidth = area.width / scale
+        center.x = settled(center.x, desktop: desktop.width, visible: visibleWidth)
         let visibleHeight = area.height / scale
         center.y = isTopAligned && visibleHeight >= desktop.height
             ? visibleHeight / 2

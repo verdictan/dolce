@@ -1,3 +1,4 @@
+import GameController
 import OSLog
 import SwiftUI
 
@@ -10,6 +11,8 @@ final class RemoteSession: Identifiable {
     private static let filePasteDelay: Duration = .milliseconds(500)
     private static let clipboardAnswerTimeout: Duration = .seconds(3)
     private static let answerTimeout: Duration = .seconds(8)
+    private static let displayChangeDelay: Duration = .milliseconds(400)
+    private static let finishedLessonDuration: Duration = .seconds(4)
     private static let localPointerPriority: Duration = .milliseconds(500)
     private static let log = Logger(subsystem: "dolce", category: "session")
 
@@ -27,17 +30,20 @@ final class RemoteSession: Identifiable {
     var phase: ConnectionLifecycle.Phase { lifecycle.phase }
     var usesHighPerformance: Bool { lifecycle.usesHighPerformance }
     private(set) var stickyModifiers: Set<ModifierKey> = []
-    var isKeyboardVisible = false { didSet { display?.keyboardVisibilityChanged() } }
-    var showsControls = false
-    var usesFullTrackpad: Bool {
-        didSet { defaults.set(usesFullTrackpad, forKey: "usesFullTrackpad") }
+    var isKeyboardVisible = false {
+        didSet {
+            display?.keyboardVisibilityChanged()
+            guard isKeyboardVisible != oldValue, let lesson = gestureLesson else { return }
+            if isKeyboardVisible { practiced(.openKeyboard) } else if lesson.needsKeyboard { gestureLesson = .openKeyboard }
+        }
     }
+    var showsControls = false
     var rightClicksWithPencilTap: Bool {
         didSet { defaults.set(rightClicksWithPencilTap, forKey: "rightClicksWithPencilTap") }
     }
-    /// The black area below the picture, until the person uses it for the first time.
-    private(set) var trackpadHintArea: CGRect?
-    private(set) var scrollStripArea: CGRect?
+    /// The camera housing is only on one side of an iPhone in landscape.
+    var layoutInsets = UIEdgeInsets.zero
+    private(set) var gestureLesson: GestureLesson? { didSet { display?.setNeedsRender() } }
     var lastPicture: UIImage? { pictures[mac.id] }
     var isStandardFallback: Bool { mac.usesHighPerformance && !usesHighPerformance }
 
@@ -48,21 +54,27 @@ final class RemoteSession: Identifiable {
     @ObservationIgnored private(set) var buttons: PointerButtons = []
     @ObservationIgnored let pasteboard: UIPasteboard
     @ObservationIgnored let timing: Timing
+    @ObservationIgnored let hasHardwareKeyboard: () -> Bool
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let makeClient: (ClientRequest) -> any RemoteClient
     @ObservationIgnored private let password: String
     @ObservationIgnored private let pictures: MacPictures
-    @ObservationIgnored private var knowsTrackpad: Bool
+    @ObservationIgnored private var knowsControls: Bool
     /// The Mac already has this version of the clipboard. Thus, a paste does not ask the person again.
     @ObservationIgnored private var sharedClipboardVersion: Int? {
-        didSet { defaults.set(sharedClipboardVersion, forKey: "sharedClipboardVersion") }
+        didSet { defaults.set(sharedClipboardVersion, forKey: sharedClipboardKey) }
     }
+    private var sharedClipboardKey: String { "sharedClipboardVersion.\(mac.id)" }
     /// The Mac sends each new clipboard back.
     @ObservationIgnored private var sentClipboard: Clipboard?
     @ObservationIgnored private var onClipboardStored: (() -> Void)?
     @ObservationIgnored private var isWaitingForPaths = false
     @ObservationIgnored private var client: (any RemoteClient)?
     @ObservationIgnored private var events: Task<Void, Never>?
+    @ObservationIgnored private var filledPixels: CGSize?
+    /// In Standard mode, the Mac shows its physical screen until the first display request.
+    @ObservationIgnored private var hasVirtualDisplay = false
+    @ObservationIgnored private var displayChange: Task<Void, Never>?
     @ObservationIgnored private var hasStarted = false
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var heldKeys: Set<UInt32> = []
@@ -73,11 +85,13 @@ final class RemoteSession: Identifiable {
     init(
         mac: SavedMac, password: String, pictures: MacPictures, defaults: UserDefaults = .standard,
         pasteboard: UIPasteboard = .general, timing: Timing = .system,
-        makeClient: @escaping (ClientRequest) -> any RemoteClient = { $0.makeClient() }
+        makeClient: @escaping (ClientRequest) -> any RemoteClient = { $0.makeClient() },
+        hasHardwareKeyboard: @escaping () -> Bool = { GCKeyboard.coalesced != nil }
     ) {
         self.defaults = defaults
         self.pasteboard = pasteboard
         self.timing = timing
+        self.hasHardwareKeyboard = hasHardwareKeyboard
         self.makeClient = makeClient
         lastLocalMove = timing.now()
         files = FileExchange(timing: timing)
@@ -85,10 +99,9 @@ final class RemoteSession: Identifiable {
         self.password = password
         self.pictures = pictures
         lifecycle = ConnectionLifecycle(usesHighPerformance: mac.usesHighPerformance)
-        usesFullTrackpad = defaults.bool(forKey: "usesFullTrackpad")
         rightClicksWithPencilTap = defaults.bool(forKey: "rightClicksWithPencilTap")
-        knowsTrackpad = defaults.bool(forKey: "knowsTrackpad")
-        sharedClipboardVersion = defaults.object(forKey: "sharedClipboardVersion") as? Int
+        knowsControls = defaults.bool(forKey: "knowsControls")
+        sharedClipboardVersion = defaults.object(forKey: sharedClipboardKey) as? Int
     }
 
     func start() {
@@ -107,16 +120,17 @@ final class RemoteSession: Identifiable {
         let credentials = Credentials(username: mac.username, password: password)
         let (stream, continuation) = AsyncStream.makeStream(of: RFBEvent.self)
         let onEvent: @Sendable (RFBEvent) -> Void = { continuation.yield($0) }
-        let picturePixels = SessionLayout.landscapePicture(in: window.bounds.size, insets: window.safeAreaInsets)
-            .applying(CGAffineTransform(scaleX: screen.nativeScale, y: screen.nativeScale))
         let visibleArea = SessionLayout.pictureArea(
-            in: window.bounds.size, insets: window.safeAreaInsets, isKeyboardVisible: isKeyboardVisible
+            in: window.bounds.size,
+            insets: SessionLayout.housingInsets(window.safeAreaInsets, in: window.windowScene?.effectiveGeometry.interfaceOrientation ?? .unknown),
+            isKeyboardVisible: isKeyboardVisible
         )
         let displayScale = window.traitCollection.displayScale
+        let visiblePixels = CGSize(width: visibleArea.width * displayScale, height: visibleArea.height * displayScale)
         let client = makeClient(ClientRequest(
             endpoint: mac.address.endpoint, credentials: credentials, usesHighPerformance: usesHighPerformance,
-            picturePixels: picturePixels,
-            visiblePixels: CGSize(width: visibleArea.width * displayScale, height: visibleArea.height * displayScale),
+            display: VirtualDisplay(filling: visiblePixels),
+            visiblePixels: visiblePixels,
             refreshRate: max(60, screen.maximumFramesPerSecond), onEvent: onEvent
         ))
         self.client = client
@@ -183,6 +197,23 @@ final class RemoteSession: Identifiable {
 
     func showPicture(atScale scale: CGFloat) { client?.setPictureScale(Double(scale)) }
 
+    /// The Mac display takes the shape of this area.
+    func fillDisplay(_ pixels: CGSize) {
+        guard pixels != filledPixels else { return }
+        filledPixels = pixels
+        displayChange?.cancel()
+        displayChange = Task { [weak self, timing] in
+            await timing.sleep(Self.displayChangeDelay)
+            guard let self, !Task.isCancelled else { return }
+            // In Standard mode, the physical screen of the Mac stays on until the Dolce keyboard opens.
+            guard usesHighPerformance || hasVirtualDisplay || isKeyboardVisible else { return }
+            hasVirtualDisplay = true
+            let newDisplay = VirtualDisplay(filling: pixels)
+            Self.log.info("Asking for a display of \(newDisplay.width) x \(newDisplay.height) pixels")
+            client?.setDisplay(newDisplay)
+        }
+    }
+
     func savePicture() {
         guard let desktop, let display else { return }
         Task { [pictures, id = mac.id] in
@@ -191,20 +222,31 @@ final class RemoteSession: Identifiable {
         }
     }
 
-    func showTrackpadHint(in area: CGRect?) {
-        let shown = knowsTrackpad ? nil : area
-        if shown != trackpadHintArea { trackpadHintArea = shown }
+    /// VoiceOver uses these gestures itself.
+    func desktopShown() {
+        guard !knowsControls, gestureLesson == nil, !UIAccessibility.isVoiceOverRunning else { return }
+        gestureLesson = .movePointer
     }
 
-    func showScrollStrip(in area: CGRect?) {
-        if area != scrollStripArea { scrollStripArea = area }
+    func practiced(_ lesson: GestureLesson) {
+        guard lesson == gestureLesson else { return }
+        gestureLesson = lesson.next
+        if gestureLesson == .openKeyboard, isKeyboardVisible { gestureLesson = .type }
+        guard gestureLesson == .finished else { return }
+        Task { [weak self, timing] in
+            await timing.sleep(Self.finishedLessonDuration)
+            if let self, gestureLesson == .finished { endGestureLessons() }
+        }
     }
 
-    func trackpadUsed() {
-        guard !knowsTrackpad else { return }
-        knowsTrackpad = true
-        defaults.set(true, forKey: "knowsTrackpad")
-        trackpadHintArea = nil
+    func endGestureLessons() {
+        gestureLesson = nil
+        knowsControls = true
+        defaults.set(true, forKey: "knowsControls")
+    }
+
+    func repeatGestureLessons() {
+        gestureLesson = .movePointer
     }
 
     private func retryLater() {
@@ -222,14 +264,22 @@ final class RemoteSession: Identifiable {
         case .connected(_, let newDesktop):
             desktop = newDesktop
             if pointer == .zero { pointer = CGPoint(x: newDesktop.width / 2, y: newDesktop.height / 2) }
+            pointer = Self.clamp(pointer, to: newDesktop)
             lifecycle.pictureArrived()
+            hasVirtualDisplay = usesHighPerformance
+            if !usesHighPerformance, isKeyboardVisible, let filledPixels {
+                hasVirtualDisplay = true
+                client?.setDisplay(VirtualDisplay(filling: filledPixels))
+            }
             let seconds = measurements.pictureArrived(at: timing.now(), through: client?.interface) ?? 0
             Self.log.info(
                 "Connected: \(newDesktop.texture.width) x \(newDesktop.texture.height) pixels, first picture after \(seconds, format: .fixed(precision: 2)) s"
             )
             display?.desktopChanged()
         case .desktopReplaced(let newDesktop):
+            let previous = desktop
             desktop = newDesktop
+            if let previous { keepPointerPlace(from: previous, to: newDesktop) }
             display?.desktopChanged()
         case .framePresented:
             if lifecycle.isWaitingForPicture { lifecycle.frameArrived() }
@@ -275,12 +325,22 @@ final class RemoteSession: Identifiable {
 
     // MARK: Pointer
 
+    /// The Mac scrolls the content below the pointer. Thus, the pointer must not end at the edge of a smaller screen.
+    private func keepPointerPlace(from previous: any Desktop, to desktop: any Desktop) {
+        guard previous.width != desktop.width || previous.height != desktop.height else { return }
+        movePointer(to: CGPoint(
+            x: pointer.x * CGFloat(desktop.width) / CGFloat(previous.width),
+            y: pointer.y * CGFloat(desktop.height) / CGFloat(previous.height)
+        ))
+    }
+
+    private static func clamp(_ point: CGPoint, to desktop: any Desktop) -> CGPoint {
+        CGPoint(x: min(max(point.x, 0), CGFloat(desktop.width - 1)), y: min(max(point.y, 0), CGFloat(desktop.height - 1)))
+    }
+
     func movePointer(to point: CGPoint) {
         guard let desktop else { return }
-        let target = CGPoint(
-            x: min(max(point.x, 0), CGFloat(desktop.width - 1)),
-            y: min(max(point.y, 0), CGFloat(desktop.height - 1))
-        )
+        let target = Self.clamp(point, to: desktop)
         lastLocalMove = timing.now()
         guard target != pointer else { return }
         pointer = target
@@ -297,6 +357,10 @@ final class RemoteSession: Identifiable {
     }
 
     func click(_ button: PointerButtons) {
+        if let lesson = gestureLesson, let wanted = lesson.button {
+            if button == wanted { practiced(lesson) }
+            return
+        }
         setButtons(button)
         setButtons([])
     }
@@ -320,6 +384,10 @@ final class RemoteSession: Identifiable {
 
     func setKey(_ keysym: UInt32, isDown: Bool) {
         if isDown { heldKeys.insert(keysym) } else { heldKeys.remove(keysym) }
+        if isDown, !ModifierKey.allCases.contains(where: { $0.keysym == keysym }) {
+            measurements.keyPressed(at: Profiling.uptime)
+            display?.expectPicture()
+        }
         client?.send(ClientMessage.key(keysym, isDown: isDown))
     }
 

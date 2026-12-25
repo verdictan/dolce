@@ -38,7 +38,7 @@ final class HighPerformanceClient: RemoteClient, @unchecked Sendable {
 
     private let stream: ByteStream
     private let credentials: Credentials
-    private let target: VirtualDisplay
+    private var target: VirtualDisplay
     private let refreshRate: Int
     private let timing: Timing
     private let uptime: @Sendable () -> Double
@@ -102,6 +102,14 @@ final class HighPerformanceClient: RemoteClient, @unchecked Sendable {
 
     /// The virtual display already has the size of the device.
     func setPictureScale(_ scale: Double) {}
+
+    func setDisplay(_ display: VirtualDisplay) {
+        let isNew = lock.withLock {
+            defer { target = display }
+            return target != display
+        }
+        if isNew { send(display.configurationMessage(refreshRate: refreshRate)) }
+    }
 
     func sendPointer(x: Int, y: Int, buttons: PointerButtons) {
         send(ClientMessage.pointer(x: x, y: y, buttons: buttons.inAppleOrder))
@@ -235,7 +243,7 @@ final class HighPerformanceClient: RemoteClient, @unchecked Sendable {
 
     private func createDisplay() {
         phase = .creatingDisplay
-        send(target.configurationMessage(refreshRate: refreshRate))
+        send(lock.withLock { target }.configurationMessage(refreshRate: refreshRate))
     }
 
     /// After each layout, the Mac stops the pointer updates until the viewer asks for them again.

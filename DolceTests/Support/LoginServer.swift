@@ -15,8 +15,8 @@ enum LoginServer {
     /// From `openssl enc -des-ecb` with the bit-reversed password "secret12".
     static let answer = Data(hex("adcd997f8e16fee575e973f93c2b62b4"))
 
-    static func acceptVNCPassword(_ peer: LoopbackPeer) throws {
-        peer.send(text("RFB 003.008\n"))
+    static func acceptVNCPassword(_ peer: LoopbackPeer, banner: String = "RFB 003.008\n") throws {
+        peer.send(text(banner))
         XCTAssertEqual(try peer.read(12), text("RFB 003.008\n"))
         peer.send(Data([1, 2]))
         XCTAssertEqual(try peer.read(1), Data([2]))

@@ -24,8 +24,8 @@ final class DesktopRenderer {
     private var cursorTexture: (any MTLTexture)?
     private var cursorShape = DesktopRenderer.arrow
     private var measuredArrival = 0.0
-    /// Gets the time from the arrival of a picture to its appearance on the screen. It runs on a thread of Metal.
-    var onPresented: (@Sendable (Double) -> Void)?
+    /// Gets the times of the arrival of a picture and of its appearance on the screen. It runs on a thread of Metal.
+    var onPresented: (@Sendable (_ arrival: Double, _ appearance: Double) -> Void)?
 
     init() {
         let library = Graphics.shared.device.makeDefaultLibrary()!
@@ -111,7 +111,7 @@ final class DesktopRenderer {
         if arrival > measuredArrival, let onPresented {
             measuredArrival = arrival
             drawable.addPresentedHandler { drawable in
-                if drawable.presentedTime > 0 { onPresented(drawable.presentedTime - arrival) }
+                if drawable.presentedTime > 0 { onPresented(arrival, drawable.presentedTime) }
             }
         }
         #endif

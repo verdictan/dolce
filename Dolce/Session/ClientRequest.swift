@@ -5,8 +5,7 @@ struct ClientRequest: Sendable {
     var endpoint: NWEndpoint
     var credentials: Credentials
     var usesHighPerformance: Bool
-    /// The picture area in landscape.
-    var picturePixels: CGSize
+    var display: VirtualDisplay
     /// The picture area now.
     var visiblePixels: CGSize
     var refreshRate: Int
@@ -15,7 +14,7 @@ struct ClientRequest: Sendable {
     func makeClient() -> any RemoteClient {
         if usesHighPerformance {
             HighPerformanceClient(
-                endpoint: endpoint, credentials: credentials, display: VirtualDisplay(fitting: picturePixels),
+                endpoint: endpoint, credentials: credentials, display: display,
                 refreshRate: refreshRate, onEvent: onEvent
             )
         } else {

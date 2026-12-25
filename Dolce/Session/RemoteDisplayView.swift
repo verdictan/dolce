@@ -1,19 +1,21 @@
+import GameController
 import UIKit
 
-final class RemoteDisplayView: UIView, UIKeyInput {
+final class RemoteDisplayView: UIView {
     override class var layerClass: AnyClass { CAMetalLayer.self }
 
     private static let idleFramesBeforePause = 30
     private static let keyRepeatDelay: Duration = .milliseconds(400)
     private static let keyRepeatInterval: Duration = .milliseconds(35)
     private static let pinchThreshold: CGFloat = 0.1
-    private static let smallestHintHeight: CGFloat = 120
-    private static let stripWidth: CGFloat = 44
+    private static let tapDistance: CGFloat = 10
+    private static let practiceDistance: CGFloat = 40
+    /// The Mac needs a moment to send the pointer shape for the new place.
+    private static let pointerShapeDelay: Duration = .milliseconds(300)
     private static let detailDelay: Duration = .milliseconds(250)
 
     private let session: RemoteSession
     private let renderer = DesktopRenderer()
-    private let hiddenKeyboard = UIView()
     private var viewport = Viewport()
     private var displayLink: CADisplayLink?
     private var needsRender = true
@@ -29,11 +31,17 @@ final class RemoteDisplayView: UIView, UIKeyInput {
     private var viewportMotion: ViewportMotion?
     private var areaMotion: (start: CGRect, end: CGRect, progress: Spring)?
     private var isLaidOutForKeyboard = false
+    private var hasOpenedKeyboard = false
+    private var didOpenKeyboardAutomatically = false
     private var detail: (scale: CGFloat, request: Task<Void, Never>)?
-    private var lastDragLocation = CGPoint.zero
+    private let slide = UIPanGestureRecognizer()
+    private var hold: (start: CGPoint, isDragging: Bool)?
+    private var textCheck: Task<Void, Never>?
+    private var scrollAxis: ScrollAxis?
+    private var practiceTravel: CGFloat = 0
     private var isDirectTouch = true
-    private var isStripTouch = false
     private var pencil: UITouch?
+    private var pencilStart = CGPoint.zero
 
     private var metalLayer: CAMetalLayer { layer as! CAMetalLayer }
 
@@ -48,14 +56,15 @@ final class RemoteDisplayView: UIView, UIKeyInput {
         metalLayer.framebufferOnly = true
         metalLayer.isOpaque = true
         metalLayer.colorspace = CGColorSpace(name: CGColorSpace.displayP3)
-        inputAssistantItem.leadingBarButtonGroups = []
-        inputAssistantItem.trailingBarButtonGroups = []
         installGestures()
         addInteraction(UIPointerInteraction(delegate: self))
         addInteraction(UIPencilInteraction(delegate: self))
         session.display = self
-        renderer.onPresented = { [weak session] delay in
-            Task { @MainActor in session?.measurements.pictureShown(after: delay) }
+        for name in [Notification.Name.GCKeyboardDidConnect, .GCKeyboardDidDisconnect] {
+            NotificationCenter.default.addObserver(self, selector: #selector(hardwareKeyboardChanged), name: name, object: nil)
+        }
+        renderer.onPresented = { [weak session] arrival, appearance in
+            Task { @MainActor in session?.measurements.pictureShown(arrival: arrival, appearance: appearance) }
         }
         if let shape = session.cursorShape { renderer.setCursor(shape) }
         desktopChanged()
@@ -78,6 +87,7 @@ final class RemoteDisplayView: UIView, UIKeyInput {
         displayLink = link
         setNeedsLayout()
         becomeFirstResponder()
+        openKeyboardAtStart()
         Task { [session] in session.start() }
     }
 
@@ -89,9 +99,11 @@ final class RemoteDisplayView: UIView, UIKeyInput {
         guard size.width > 0, size.height > 0 else { return }
         metalLayer.drawableSize = size
         viewport.isTopAligned = bounds.height > bounds.width
-        setArea(pixels(SessionLayout.pictureArea(
-            in: bounds.size, insets: windowInsets, isKeyboardVisible: session.isKeyboardVisible
-        )))
+        let insets = windowInsets
+        if session.layoutInsets != insets { session.layoutInsets = insets }
+        let area = pixels(SessionLayout.pictureArea(in: bounds.size, insets: insets, isKeyboardVisible: session.isKeyboardVisible))
+        session.fillDisplay(area.size)
+        setArea(area)
         setNeedsRender()
     }
 
@@ -120,10 +132,12 @@ final class RemoteDisplayView: UIView, UIKeyInput {
         guard let window else { return .zero }
         let frame = convert(bounds, to: window)
         let safe = window.bounds.inset(by: window.safeAreaInsets)
-        return UIEdgeInsets(
+        let insets = UIEdgeInsets(
             top: max(0, safe.minY - frame.minY), left: max(0, safe.minX - frame.minX),
             bottom: max(0, frame.maxY - safe.maxY), right: max(0, frame.maxX - safe.maxX)
         )
+        guard let orientation = window.windowScene?.effectiveGeometry.interfaceOrientation else { return insets }
+        return SessionLayout.housingInsets(insets, in: orientation)
     }
 
     override func safeAreaInsetsDidChange() {
@@ -133,6 +147,12 @@ final class RemoteDisplayView: UIView, UIKeyInput {
 
     func setNeedsRender() {
         needsRender = true
+        idleFrames = 0
+        displayLink?.isPaused = false
+    }
+
+    /// The answer to a key must not wait for the start of the display link.
+    func expectPicture() {
         idleFrames = 0
         displayLink?.isPaused = false
     }
@@ -172,24 +192,6 @@ final class RemoteDisplayView: UIView, UIKeyInput {
             try? await Task.sleep(for: Self.detailDelay)
             if !Task.isCancelled { session.showPicture(atScale: scale) }
         })
-    }
-
-    private func updateTrackpadHint() {
-        let (picture, area) = (viewport.visibleFrame, viewport.area)
-        let hint = CGRect(x: area.minX, y: picture.maxY, width: area.width, height: area.maxY - picture.maxY)
-            .applying(CGAffineTransform(scaleX: 1 / contentScaleFactor, y: 1 / contentScaleFactor))
-        session.showTrackpadHint(in: hint.height >= Self.smallestHintHeight ? hint : nil)
-        session.showScrollStrip(in: scrollStrip)
-    }
-
-    /// One finger scrolls on the right edge of the black area.
-    private var scrollStrip: CGRect? {
-        let points = CGAffineTransform(scaleX: 1 / contentScaleFactor, y: 1 / contentScaleFactor)
-        let (picture, area) = (viewport.visibleFrame.applying(points), viewport.area.applying(points))
-        let isBesidePicture = picture.maxX <= area.maxX - Self.stripWidth
-        let top = isTrackpadOnly || isBesidePicture ? area.minY : max(picture.maxY, area.minY)
-        let strip = CGRect(x: area.maxX - Self.stripWidth, y: top, width: Self.stripWidth, height: area.maxY - top)
-        return strip.height >= Self.smallestHintHeight ? strip : nil
     }
 
     // MARK: Motion
@@ -240,7 +242,6 @@ final class RemoteDisplayView: UIView, UIKeyInput {
     /// The result is false if there is no picture or no area for it.
     private func render() -> Bool {
         guard let desktop = session.desktop, bounds.width > 0 else { return false }
-        updateTrackpadHint()
         updateDetail()
         needsRender = !renderer.draw(desktop, viewport: viewport, pointer: session.pointer, on: metalLayer)
         return true
@@ -262,12 +263,12 @@ final class RemoteDisplayView: UIView, UIKeyInput {
             addGestureRecognizer(recognizer)
         }
 
-        let drag = UIPanGestureRecognizer(target: self, action: #selector(handleDrag))
-        drag.maximumNumberOfTouches = 1
-        add(drag)
+        slide.addTarget(self, action: #selector(handleSlide))
+        slide.maximumNumberOfTouches = 1
+        add(slide)
 
         let hold = UILongPressGestureRecognizer(target: self, action: #selector(handleHold))
-        hold.minimumPressDuration = 0.3
+        hold.minimumPressDuration = 0.5
         add(hold)
 
         add(UITapGestureRecognizer(target: self, action: #selector(handleTap)))
@@ -308,20 +309,7 @@ final class RemoteDisplayView: UIView, UIKeyInput {
         rectangle.applying(CGAffineTransform(scaleX: contentScaleFactor, y: contentScaleFactor)).integral
     }
 
-    /// A touch on the picture is direct. A touch on the black area uses it as a trackpad.
-    private func isDirect(at point: CGPoint) -> Bool {
-        !isTrackpadOnly && viewport.visibleFrame.contains(pixels(point))
-    }
-
-    private var isTrackpadOnly: Bool {
-        session.usesFullTrackpad && window.map { SessionLayout.hasSideControls(in: $0.bounds.size) } == true
-    }
-
-    private func beginTouch(at point: CGPoint) {
-        isDirectTouch = isDirect(at: point)
-        isStripTouch = !isDirectTouch && scrollStrip?.contains(point) == true
-        if !isDirectTouch { session.trackpadUsed() }
-    }
+    private func isDirect(at point: CGPoint) -> Bool { viewport.visibleFrame.contains(pixels(point)) }
 
     private func movePointer(toViewPoint point: CGPoint) {
         session.movePointer(to: viewport.desktopPoint(pixels(point)))
@@ -342,81 +330,73 @@ final class RemoteDisplayView: UIView, UIKeyInput {
         return delta
     }
 
-    @objc private func handleDrag(_ recognizer: UIPanGestureRecognizer) {
+    /// The pointer goes to the finger and follows it.
+    @objc private func handleSlide(_ recognizer: UIPanGestureRecognizer) {
         let delta = takeDelta(recognizer)
-        let location = recognizer.location(in: self)
-        let start = CGPoint(x: location.x - delta.x, y: location.y - delta.y)
-        if recognizer.state == .began { beginTouch(at: start) }
-        if isStripTouch { return scrollOnStrip(by: delta.y, recognizer, speed: recognizer.velocity(in: self).y) }
-        switch (isDirectTouch, recognizer.state) {
-        case (false, .began), (false, .changed):
-            let velocity = recognizer.velocity(in: self)
-            movePointer(byViewDelta: delta, speed: hypot(velocity.x, velocity.y))
-        case (true, .began):
-            movePointer(toViewPoint: start)
-            session.setButtons(.left)
-            movePointer(toViewPoint: location)
-        case (true, .changed):
-            movePointer(toViewPoint: location)
-        case (_, .ended), (_, .cancelled), (_, .failed):
-            if pencil == nil { session.setButtons([]) }
-        default:
-            break
-        }
+        guard recognizer.state == .began || recognizer.state == .changed else { return }
+        movePointer(toFinger: recognizer.location(in: self))
+        practice(.movePointer, by: delta)
     }
 
+    private func movePointer(toFinger point: CGPoint) {
+        isDirectTouch = true
+        movePointer(toViewPoint: point)
+    }
+
+    private func cancelSlide() {
+        slide.isEnabled = false
+        slide.isEnabled = true
+    }
+
+    /// A slide after the hold drags. A release without a slide is a right-click.
     @objc private func handleHold(_ recognizer: UILongPressGestureRecognizer) {
         let location = recognizer.location(in: self)
-        if recognizer.state == .began { beginTouch(at: location) }
-        if isStripTouch {
-            let distance = recognizer.state == .began ? 0 : location.y - lastDragLocation.y
-            lastDragLocation = location
-            return scrollOnStrip(by: distance, recognizer, speed: 0)
-        }
-        switch (isDirectTouch, recognizer.state) {
-        case (false, .began):
-            lastDragLocation = location
-            session.setButtons(.left)
+        switch recognizer.state {
+        case .began:
+            hold = (location, false)
+            movePointer(toFinger: location)
             UIImpactFeedbackGenerator(style: .light, view: self).impactOccurred()
-        case (false, .changed):
-            let delta = CGPoint(x: location.x - lastDragLocation.x, y: location.y - lastDragLocation.y)
-            lastDragLocation = location
-            movePointer(byViewDelta: delta, speed: 0)
-        case (true, .began):
-            movePointer(toViewPoint: location)
-            session.click(.right)
-            UIImpactFeedbackGenerator(style: .light, view: self).impactOccurred()
-        case (_, .ended), (_, .cancelled), (_, .failed):
-            if pencil == nil { session.setButtons([]) }
+        case .changed:
+            guard let hold else { return }
+            if !hold.isDragging {
+                guard hypot(location.x - hold.start.x, location.y - hold.start.y) > Self.tapDistance else { return }
+                self.hold?.isDragging = true
+                session.setButtons(.left)
+            }
+            movePointer(toFinger: location)
+        case .ended, .cancelled, .failed:
+            guard let hold else { return }
+            self.hold = nil
+            if hold.isDragging {
+                if pencil == nil { session.setButtons([]) }
+            } else if recognizer.state == .ended {
+                session.click(.right)
+            }
         default:
             break
         }
     }
 
     @objc private func handleTap(_ recognizer: UITapGestureRecognizer) {
-        click(.left, at: recognizer.location(in: self))
+        movePointer(toFinger: recognizer.location(in: self))
+        let isPractice = session.gestureLesson?.button != nil
+        session.click(.left)
+        if !isPractice { openKeyboardForText() }
     }
 
     @objc private func handleSecondaryTap(_ recognizer: UITapGestureRecognizer) {
-        click(.right, at: recognizer.location(in: self))
-    }
-
-    private func click(_ button: PointerButtons, at point: CGPoint) {
-        beginTouch(at: point)
-        if isDirectTouch { movePointer(toViewPoint: point) }
-        session.click(button)
+        movePointer(toFinger: recognizer.location(in: self))
+        session.click(.right)
     }
 
     @objc private func handleTwoFingerPan(_ recognizer: UIPanGestureRecognizer) {
         if recognizer.state == .began {
+            cancelSlide()
             isScrolling = !isPinching
-            let location = recognizer.location(in: self)
-            if isScrolling {
-                beginTouch(at: location)
-                if isDirectTouch { movePointer(toViewPoint: location) }
-            }
+            if isScrolling { movePointer(toFinger: recognizer.location(in: self)) }
         }
         if isScrolling { scroll(recognizer) } else { moveViewport(recognizer) }
+        if recognizer.state != .began, recognizer.state != .changed { isScrolling = false }
     }
 
     @objc private func handleThreeFingerPan(_ recognizer: UIPanGestureRecognizer) { moveViewport(recognizer) }
@@ -430,6 +410,7 @@ final class RemoteDisplayView: UIView, UIKeyInput {
         if !isPinching {
             guard abs(recognizer.scale - 1) > Self.pinchThreshold else { return }
             isPinching = true
+            cancelSlide()
             if isScrolling { session.scroll(by: .zero, phase: .ended) }
             isScrolling = false
             recognizer.scale = 1
@@ -451,16 +432,40 @@ final class RemoteDisplayView: UIView, UIKeyInput {
     }
 
     private func scroll(_ recognizer: UIPanGestureRecognizer) {
-        session.scroll(by: takeDelta(recognizer), phase: ScrollPhase(recognizer.state))
+        let delta = takeDelta(recognizer)
+        if recognizer.state == .began { scrollAxis = ScrollAxis(of: delta) }
+        let velocity = recognizer.velocity(in: self)
+        trackpadScrolled(by: scrollAxis?.part(of: delta) ?? delta, phase: ScrollPhase(recognizer.state))
         guard recognizer.state == .ended else { return }
-        scrollMomentum = Momentum(velocity: recognizer.velocity(in: self))
+        scrollMomentum = Momentum(velocity: scrollAxis?.part(of: velocity) ?? velocity)
         setNeedsRender()
     }
 
-    private func scrollOnStrip(by distance: CGFloat, _ recognizer: UIGestureRecognizer, speed: CGFloat) {
-        session.scroll(by: CGPoint(x: 0, y: distance), phase: ScrollPhase(recognizer.state))
-        guard recognizer.state == .ended else { return }
-        scrollMomentum = Momentum(velocity: CGPoint(x: 0, y: speed))
+    // MARK: Keyboard as a trackpad
+
+    func trackpadMoved(by delta: CGPoint, speed: CGFloat) {
+        isDirectTouch = false
+        movePointer(byViewDelta: delta, speed: speed)
+        practice(.slideOverKeys, by: delta)
+    }
+
+    func trackpadScrolled(by delta: CGPoint, phase: ScrollPhase) {
+        if phase == .began { stopMotion() }
+        session.scroll(by: delta, phase: phase)
+        practice(.scroll, by: delta)
+    }
+
+    private func practice(_ lesson: GestureLesson, by delta: CGPoint) {
+        guard session.gestureLesson == lesson else { return }
+        practiceTravel += hypot(delta.x, delta.y)
+        guard practiceTravel > Self.practiceDistance else { return }
+        practiceTravel = 0
+        session.practiced(lesson)
+    }
+
+    func trackpadScrollEnded(velocity: CGPoint) {
+        session.scroll(by: .zero, phase: .ended)
+        scrollMomentum = Momentum(velocity: velocity)
         setNeedsRender()
     }
 
@@ -477,6 +482,7 @@ final class RemoteDisplayView: UIView, UIKeyInput {
     @objc private func handleHover(_ recognizer: UIHoverGestureRecognizer) {
         guard recognizer.state == .began || recognizer.state == .changed else { return }
         let location = recognizer.location(in: self)
+        isDirectTouch = true
         let isPencil = recognizer.zOffset > 0
         if !isPencil || isDirect(at: location) { movePointer(toViewPoint: location) }
     }
@@ -490,6 +496,7 @@ final class RemoteDisplayView: UIView, UIKeyInput {
     private func beginPencilStroke(_ touches: Set<UITouch>) {
         guard pencil == nil, let touch = touches.first(where: startsPencilStroke) else { return }
         pencil = touch
+        pencilStart = touch.location(in: self)
         cancelFingerGestures()
         stopMotion()
         isDirectTouch = true
@@ -508,6 +515,8 @@ final class RemoteDisplayView: UIView, UIKeyInput {
         guard let pencil, touches.contains(pencil) else { return }
         self.pencil = nil
         session.setButtons([])
+        let end = pencil.location(in: self)
+        if hypot(end.x - pencilStart.x, end.y - pencilStart.y) < Self.tapDistance { openKeyboardForText() }
     }
 
     /// The hand can touch the screen before the Pencil does.
@@ -528,6 +537,7 @@ final class RemoteDisplayView: UIView, UIKeyInput {
 
     private func followMouse(_ touches: Set<UITouch>, _ event: UIEvent?) {
         guard let touch = touches.first(where: { $0.type == .indirectPointer }) else { return }
+        isDirectTouch = true
         movePointer(toViewPoint: touch.location(in: self))
         guard touch.phase != .ended, touch.phase != .cancelled else { return session.setButtons([]) }
         let mask = event?.buttonMask ?? .primary
@@ -544,6 +554,14 @@ final class RemoteDisplayView: UIView, UIKeyInput {
         if session.showsControls { session.showsControls = false }
         followMouse(touches, event)
         beginPencilStroke(touches)
+        followFirstFinger(touches, event)
+    }
+
+    /// The pointer must not wait until the touch becomes a slide.
+    private func followFirstFinger(_ touches: Set<UITouch>, _ event: UIEvent?) {
+        guard pencil == nil, let touch = touches.first, touch.type == .direct, event?.allTouches?.count == 1,
+              isDirect(at: touch.location(in: self)) else { return }
+        movePointer(toFinger: touch.location(in: self))
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -632,36 +650,50 @@ final class RemoteDisplayView: UIView, UIKeyInput {
         session.releaseAllKeys()
     }
 
-    // MARK: Software keyboard
+    // MARK: Dolce keyboard
 
     override var canBecomeFirstResponder: Bool { true }
-    override var inputView: UIView? { session.isKeyboardVisible ? nil : hiddenKeyboard }
 
-    var hasText: Bool { true }
-    var autocorrectionType: UITextAutocorrectionType { get { .no } set {} }
-    var autocapitalizationType: UITextAutocapitalizationType { get { .none } set {} }
-    var spellCheckingType: UITextSpellCheckingType { get { .no } set {} }
-    var smartQuotesType: UITextSmartQuotesType { get { .no } set {} }
-    var smartDashesType: UITextSmartDashesType { get { .no } set {} }
-    var smartInsertDeleteType: UITextSmartInsertDeleteType { get { .no } set {} }
+    private func openKeyboardAtStart() {
+        guard !hasOpenedKeyboard else { return }
+        hasOpenedKeyboard = true
+        openKeyboardWithoutHardwareKeyboard()
+    }
 
-    func insertText(_ text: String) { session.type(text) }
-    func deleteBackward() { session.press(Keysym.backspace) }
+    /// A hardware keyboard has its own keys.
+    private func openKeyboardWithoutHardwareKeyboard() {
+        guard !session.isKeyboardVisible, !session.hasHardwareKeyboard() else { return }
+        session.isKeyboardVisible = true
+        didOpenKeyboardAutomatically = true
+    }
+
+    /// A tap on text probably starts text input.
+    private func openKeyboardForText() {
+        textCheck?.cancel()
+        textCheck = Task { [weak self, timing = session.timing] in
+            await timing.sleep(Self.pointerShapeDelay)
+            guard let self, !Task.isCancelled, session.cursorShape?.isTextPointer == true else { return }
+            openKeyboardWithoutHardwareKeyboard()
+        }
+    }
+
+    @objc private func hardwareKeyboardChanged() {
+        if !session.hasHardwareKeyboard() {
+            openKeyboardWithoutHardwareKeyboard()
+        } else if didOpenKeyboardAutomatically {
+            session.isKeyboardVisible = false
+        }
+    }
 
     func keyboardVisibilityChanged() {
+        if !session.isKeyboardVisible { didOpenKeyboardAutomatically = false }
         if !isFirstResponder { becomeFirstResponder() }
-        reloadInputViews()
         setNeedsLayout()
     }
 
     override func resignFirstResponder() -> Bool {
         let didResign = super.resignFirstResponder()
-        if didResign {
-            releaseHardwareKeys()
-            if session.isKeyboardVisible, window != nil {
-                Task { [session] in session.isKeyboardVisible = false }
-            }
-        }
+        if didResign { releaseHardwareKeys() }
         return didResign
     }
 }
@@ -677,7 +709,7 @@ private extension CGRect {
 
 extension RemoteDisplayView: UIGestureRecognizerDelegate {
     func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        pencil == nil && !startsPencilStroke(touch)
+        pencil == nil && !startsPencilStroke(touch) && isDirect(at: touch.location(in: self))
     }
 
     func gestureRecognizer(
@@ -686,8 +718,12 @@ extension RemoteDisplayView: UIGestureRecognizerDelegate {
         func isTwoFingerPan(_ recognizer: UIGestureRecognizer) -> Bool {
             (recognizer as? UIPanGestureRecognizer)?.minimumNumberOfTouches == 2
         }
-        return first is UIPinchGestureRecognizer && isTwoFingerPan(second)
-            || second is UIPinchGestureRecognizer && isTwoFingerPan(first)
+        func isTwoFingerGesture(_ recognizer: UIGestureRecognizer) -> Bool {
+            recognizer is UIPinchGestureRecognizer || isTwoFingerPan(recognizer)
+        }
+        // A second finger can change a slide into a scroll or a zoom.
+        return isTwoFingerGesture(first) && isTwoFingerGesture(second)
+            || first === slide && isTwoFingerGesture(second) || second === slide && isTwoFingerGesture(first)
     }
 }
 

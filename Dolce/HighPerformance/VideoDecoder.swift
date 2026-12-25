@@ -21,7 +21,10 @@ final class VideoDecoder {
             Profiling.signposter.endInterval("Decode", interval)
             completion(status == noErr ? image : nil)
         }
-        if status != noErr { completion(nil) }
+        if status != noErr {
+            Profiling.signposter.endInterval("Decode", interval)
+            completion(nil)
+        }
     }
 
     private func open(_ sets: [[UInt8]]) throws {

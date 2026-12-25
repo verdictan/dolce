@@ -5,6 +5,8 @@ final class SoundPlayer: @unchecked Sendable {
     private static let framesPerPacket: AVAudioFrameCount = 480
     private static let packetsBeforeStart = 8
     private static let maximumQueuedPackets = 20
+    /// During a phone call, iOS refuses each start. One second has 100 packets.
+    private static let packetsBeforeRetry = 100
 
     let queue = DispatchQueue(label: "dolce.sound", qos: .userInteractive)
     private let output: any SoundOutput
@@ -14,6 +16,7 @@ final class SoundPlayer: @unchecked Sendable {
     private var waiting: [AVAudioPCMBuffer] = []
     private(set) var queuedPackets = 0
     private var isStopped = false
+    private var packetsUntilStart = 0
 
     init?(makeOutput: (AVAudioFormat) -> any SoundOutput = { EngineOutput(format: $0) }) {
         let format = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 2)!
@@ -62,10 +65,15 @@ final class SoundPlayer: @unchecked Sendable {
 
     private func startEngine() -> Bool {
         if output.isRunning { return true }
+        guard packetsUntilStart == 0 else {
+            packetsUntilStart -= 1
+            return false
+        }
         do {
             try output.start()
             return true
         } catch {
+            packetsUntilStart = Self.packetsBeforeRetry
             return false
         }
     }

@@ -10,6 +10,8 @@ protocol RemoteClient: AnyObject, Sendable {
     func deliver(_ message: Data) async
     /// The number of device pixels for each pixel of the Mac.
     func setPictureScale(_ scale: Double)
+    /// The Mac shows its windows on a display of this size. Its physical screen goes blank.
+    func setDisplay(_ display: VirtualDisplay)
     func sendPointer(x: Int, y: Int, buttons: PointerButtons)
     var interface: NWInterface.InterfaceType? { get }
 }

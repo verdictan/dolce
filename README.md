@@ -21,27 +21,39 @@ Next time, tap the picture of the Mac to connect. To change or delete a Mac, tap
 
 ## Control the Mac
 
-Touch the picture to control the Mac directly. Use the black area around the picture as a trackpad.
+Touch the picture to control the Mac directly. The pointer goes to your finger and follows it.
 
-| To do this | On the picture | On the black area |
-| --- | --- | --- |
-| Move the pointer | Tap | Drag one finger |
-| Click | Tap | Tap |
-| Right-click | Hold, or tap with two fingers | Tap with two fingers |
-| Drag an object | Drag one finger | Hold, then drag |
-| Scroll | Drag two fingers | Drag two fingers, or drag one finger on the right edge |
-| Zoom | Pinch | Pinch |
-| Move the zoomed picture | Drag three fingers | Drag three fingers |
+| To do this | On the picture |
+| --- | --- |
+| Move the pointer | Slide one finger |
+| Click | Tap |
+| Right-click | Tap with two fingers, or hold one finger and lift it |
+| Drag an object | Hold one finger, then slide |
+| Scroll in all directions | Slide two fingers |
+| Zoom | Pinch |
+| Move the zoomed picture | Drag three fingers |
 
-Tap the small gray handle, or swipe it, to show the keyboard, shortcuts and **Disconnect**. On an iPhone in landscape, you can also use the full screen as a trackpad.
+Tap the small gray handle, or swipe it, to show the keyboard, shortcuts and **Disconnect**.
 
-To see these gestures in the app, tap **?** on the first screen.
+The Dolce keyboard is also a trackpad. It opens at the start of a session if no hardware keyboard is connected. If you close it, it opens again when you tap text on the Mac, such as a text field. You can also tap the keyboard button at the edge of the screen. On an iPhone in landscape, it has two halves, with the picture between them. The Mac changes the shape of its screen to fill the space.
 
-To see how well a session works, open **Shortcuts > Connection Details**. It shows the mode, the network, the time to the first picture, the frames per second, the picture delay and, in High Performance mode, the video rate and the lost packets.
+| To do this | On the Dolce keyboard |
+| --- | --- |
+| Type | Tap a key |
+| Move the pointer | Slide one finger over the keys |
+| Scroll in all directions | Slide two fingers |
+| Click | Tap **Click** or **Right** |
+| Drag an object | Hold **Click** and slide a different finger |
+
+The first time, Dolce shows the gestures and the keyboard step by step. To practice them again, open **Shortcuts > Practice Gestures**.
+
+To see all gestures in the app, tap **?** on the first screen.
+
+To see how well a session works, open **Shortcuts > Connection Details**. It shows the mode, the network, the time to the first picture, the frames per second, the picture delay, the time from a key to the next picture and, in High Performance mode, the video rate and the lost packets.
 
 On an iPad, Apple Pencil draws and drags on the picture as soon as it touches the screen, and Dolce ignores your hand while you draw. If your iPad supports hover, the pointer follows the tip above the screen. To right-click, squeeze Apple Pencil Pro. For a Pencil with double tap, turn on **Shortcuts > Double-Tap Pencil to Right-Click**. Dolce obeys the Apple Pencil settings of iPadOS that turn off these actions. It does not send pressure, tilt or barrel roll to the Mac.
 
-You can also use a hardware keyboard, mouse or trackpad. If iPadOS keeps a keyboard shortcut for itself, such as Command-Space, use **Shortcuts**.
+You can also use a hardware keyboard on an iPhone or iPad, and a mouse or trackpad on an iPad. When you connect a hardware keyboard, the Dolce keyboard closes. If iOS or iPadOS keeps a keyboard shortcut for itself, such as Command-Space, use **Shortcuts**.
 
 ### Copy and paste
 
@@ -60,7 +72,7 @@ Dolce uses High Performance mode when it can. If not, it uses Standard mode and 
 | --- | --- | --- |
 | Best for | Smooth motion and short delay | An exact picture, or a poor network |
 | Works with | Macs with Apple silicon | All Macs with Screen Sharing |
-| Mac screen | Goes blank | Stays on |
+| Mac screen | Goes blank | Goes blank when the Dolce keyboard opens. With a hardware keyboard, it stays on |
 | Sound | Plays on your device | Plays on the Mac |
 | Encrypted | Login, screen, sound and input | **Login only** |
 

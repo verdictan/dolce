@@ -46,7 +46,7 @@ final class RemoteSessionTests: XCTestCase {
         XCTAssertEqual(client.request.endpoint, .hostPort(host: "127.0.0.1", port: 5900))
         XCTAssertTrue(client.request.usesHighPerformance)
         XCTAssertGreaterThanOrEqual(client.request.refreshRate, 60)
-        XCTAssertGreaterThan(client.request.picturePixels.width, client.request.picturePixels.height)
+        XCTAssertEqual(client.request.display, VirtualDisplay(filling: client.request.visiblePixels))
         session.start()
         XCTAssertEqual(fixture.allClients.count, 1)
     }
@@ -54,7 +54,7 @@ final class RemoteSessionTests: XCTestCase {
     func testRequestMakesTheCorrectClient() {
         var request = ClientRequest(
             endpoint: .hostPort(host: "127.0.0.1", port: 1), credentials: LoginServer.account, usesHighPerformance: true,
-            picturePixels: CGSize(width: 2000, height: 1000),
+            display: VirtualDisplay(width: 2000, height: 1000),
             visiblePixels: CGSize(width: 1000, height: 1500), refreshRate: 60, onEvent: { _ in }
         )
         XCTAssertTrue(request.makeClient() is HighPerformanceClient)
@@ -103,6 +103,34 @@ final class RemoteSessionTests: XCTestCase {
         waitUntil { fixture.allClients.count == 2 }
         XCTAssertFalse(client.request.usesHighPerformance)
         XCTAssertTrue(session.isStandardFallback)
+    }
+
+    func testLostVideoReconnects() throws {
+        start(usesHighPerformance: true)
+        try fixture.connect()
+        client.request.onEvent(.ended(RFBError.noVideo))
+        waitUntil { fixture.allClients.count == 2 }
+        XCTAssertEqual(session.phase, .reconnecting)
+        XCTAssertTrue(client.request.usesHighPerformance)
+    }
+
+    func testEachReconnectionGetsAllItsRetries() {
+        var lifecycle = ConnectionLifecycle(usesHighPerformance: false)
+        for _ in 1...3 {
+            lifecycle.pictureArrived()
+            XCTAssertEqual(lifecycle.end(with: RFBError.networkLost), .reconnect)
+            lifecycle.reconnect()
+            for _ in 1...5 { XCTAssertEqual(lifecycle.end(with: RFBError.timedOut), .retryLater) }
+        }
+        XCTAssertEqual(lifecycle.end(with: RFBError.timedOut), .fail)
+    }
+
+    func testThePointerStaysOnASmallerDesktopAfterAReconnection() throws {
+        start()
+        try fixture.connect()
+        session.movePointer(to: CGPoint(x: 99, y: 59))
+        try fixture.connect(width: 40, height: 20)
+        XCTAssertEqual(session.pointer, CGPoint(x: 39, y: 19))
     }
 
     func testABusyMacGetsEightRetries() {
@@ -172,6 +200,42 @@ final class RemoteSessionTests: XCTestCase {
         XCTAssertEqual(client.take(), paste)
     }
 
+    func testADifferentMacGetsTheClipboardToo() throws {
+        start()
+        try fixture.connect()
+        fixture.pasteboard.string = "for each Mac"
+        session.paste()
+        waitUntil { fixture.timing.sleeperCount == 1 }
+        XCTAssertEqual(client.take(), [AppleMessage.clipboard(Clipboard(text: "for each Mac"))])
+
+        let other = SavedMac(
+            id: UUID(), name: "Mini", address: .host("127.0.0.1", port: 5900), username: "ada", usesHighPerformance: false
+        )
+        var second: FakeClient?
+        let otherSession = RemoteSession(
+            mac: other, password: "", pictures: fixture.storage.pictures, defaults: fixture.storage.defaults,
+            pasteboard: fixture.pasteboard, timing: fixture.timing.timing,
+            makeClient: { request in
+                let client = FakeClient(request)
+                second = client
+                return client
+            },
+            hasHardwareKeyboard: { true }
+        )
+        let otherView = RemoteDisplayView(session: otherSession)
+        otherView.frame = screen.window.bounds
+        screen.window.addSubview(otherView)
+        waitUntil { second != nil }
+        second?.request.onEvent(.connected(name: "Mini", try FrameStore(width: 100, height: 60)))
+        waitUntil { otherSession.phase == .connected }
+        _ = second?.take()
+        otherSession.paste()
+        waitUntil { second?.messages.isEmpty == false }
+        XCTAssertEqual(second?.messages.first, AppleMessage.clipboard(Clipboard(text: "for each Mac")))
+        otherSession.disconnect()
+        otherView.removeFromSuperview()
+    }
+
     // MARK: Pointer
 
     func testPointerMessages() throws {
@@ -237,27 +301,6 @@ final class RemoteSessionTests: XCTestCase {
     }
 
     // MARK: Settings
-
-    func testTrackpadHintAndSettings() {
-        fixture = SessionFixture()
-        let area = CGRect(x: 1, y: 2, width: 3, height: 4)
-        session.showTrackpadHint(in: area)
-        session.showTrackpadHint(in: area)
-        XCTAssertEqual(session.trackpadHintArea, area)
-        session.trackpadUsed()
-        session.trackpadUsed()
-        XCTAssertNil(session.trackpadHintArea)
-        session.showTrackpadHint(in: area)
-        XCTAssertNil(session.trackpadHintArea)
-        session.usesFullTrackpad = true
-
-        let next = RemoteSession(
-            mac: session.mac, password: "", pictures: fixture.storage.pictures, defaults: fixture.storage.defaults
-        )
-        XCTAssertTrue(next.usesFullTrackpad)
-        next.showTrackpadHint(in: area)
-        XCTAssertNil(next.trackpadHintArea)
-    }
 
     func testDefaultClientFactory() {
         fixture = SessionFixture()

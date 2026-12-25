@@ -11,14 +11,14 @@ final class RFBClientTests: XCTestCase {
         (client, peer, log) = (nil, nil, nil)
     }
 
-    private func connect(width: Int = 4, height: Int = 2) throws {
+    private func connect(width: Int = 4, height: Int = 2, banner: String = "RFB 003.008\n") throws {
         let log = EventLog()
         let server = try LoopbackServer()
         client = RFBClient(endpoint: server.endpoint, credentials: LoginServer.account, visiblePixels: CGSize(width: 1000, height: 1000), onEvent: log.post)
         client.start()
         peer = try server.accept()
         self.log = log
-        try LoginServer.acceptVNCPassword(peer)
+        try LoginServer.acceptVNCPassword(peer, banner: banner)
         peer.send(LoginServer.desktop(width: width, height: height, name: text("Mac")))
         XCTAssertEqual(try peer.read(1), Data([1]))
         let bounds = PixelRectangle(x: 0, y: 0, width: width, height: height)
@@ -52,6 +52,20 @@ final class RFBClientTests: XCTestCase {
             return try XCTUnwrap(desktop as? FrameStore)
         case .desktopReplaced(let desktop): return try XCTUnwrap(desktop as? FrameStore)
         case let other: throw RFBError.corruptData("\(other)")
+        }
+    }
+
+    func testOnlyAppleGetsADisplayRequest() throws {
+        let display = VirtualDisplay(width: 1600, height: 1700)
+        let marker = Data([9, 8, 7])
+        for (banner, request) in [("RFB 003.008\n", Data()), ("RFB 003.889\n", display.configurationMessage(refreshRate: 60))] {
+            try connect(banner: banner)
+            peer.send(update(rectangle(0, 0, 1, 1, 0, pixels(9))))
+            _ = try nextStore()
+            client.setDisplay(display)
+            client.send(marker)
+            XCTAssertEqual(try peer.read(request.count + marker.count), request + marker)
+            client.stop()
         }
     }
 

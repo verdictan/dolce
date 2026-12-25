@@ -80,4 +80,12 @@ final class ByteStreamTests: XCTestCase {
         XCTAssertTrue(describe(.posix(.EHOSTUNREACH), .timedOut).contains("the address is correct"))
         XCTAssertTrue(describe(.posix(.ECONNREFUSED), .success).contains("Turn on Screen Sharing"))
     }
+
+    func testOnlyALostNetworkIsANetworkLoss() {
+        for code in [POSIXErrorCode.ETIMEDOUT, .ENETDOWN, .ENETUNREACH, .EHOSTUNREACH] {
+            XCTAssertTrue(ByteStream.isNetworkLoss(.posix(code)))
+        }
+        XCTAssertFalse(ByteStream.isNetworkLoss(.posix(.ECONNRESET)))
+        XCTAssertFalse(ByteStream.isNetworkLoss(nil))
+    }
 }

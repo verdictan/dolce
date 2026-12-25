@@ -53,6 +53,19 @@ final class PictureTests: XCTestCase {
         XCTAssertNil(assembler.add(makePacket(unit, sequence: 4)).picture, "damaged picture")
         XCTAssertNotNil(assembler.add(makePacket(unit, sequence: 5)).picture)
     }
+
+    func testLateAndRepeatedPackets() {
+        var assembler = PictureAssembler(strip: 0)
+        let unit = singleUnit(deltaUnit + [1], order: 1)
+        XCTAssertNotNil(assembler.add(makePacket(unit, sequence: 65_535)).picture)
+        XCTAssertNil(assembler.add(makePacket(unit, sequence: 0, ends: false)).picture)
+        for late: UInt16 in [0, 65_535, 65_000] {
+            let result = assembler.add(makePacket(unit, sequence: late))
+            XCTAssertFalse(result.hasGap)
+            XCTAssertNil(result.picture)
+        }
+        XCTAssertEqual(assembler.add(makePacket(unit, sequence: 1)).picture?.units.count, 2)
+    }
 }
 
 final class StripStreamTests: XCTestCase {
@@ -81,7 +94,7 @@ final class StripStreamTests: XCTestCase {
         XCTAssertEqual(add(19, order: 0), "picture 0 0")
         let unfinished = makePacket(singleUnit([2, 1, 0, 0], order: 1), sequence: 5, source: 1000, ends: false)
         guard case .lost = stream.add(unfinished) else { return XCTFail("Not lost") }
-        XCTAssertEqual(add(1, order: 1, sequence: 6), "incomplete")
+        XCTAssertEqual(add(1, order: 1, sequence: 6), "lost")
         XCTAssertEqual(add(19, order: 2, sequence: 7), "picture 0 2")
         stream.waitForKeyFrame()
         XCTAssertEqual(add(1, order: 3, sequence: 8), "lost")

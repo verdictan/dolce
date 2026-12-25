@@ -10,25 +10,74 @@ struct SessionControls: View {
         GeometryReader { proxy in
             Group {
                 if session.isKeyboardVisible {
-                    KeyRow(session: session)
-                        .frame(height: SessionLayout.keyRowHeight)
-                        .frame(maxHeight: .infinity, alignment: .bottom)
+                    if let halves = SessionLayout.keyboardHalves(in: windowSize(proxy), insets: session.layoutInsets) {
+                        splitKeyboard(halves)
+                    } else {
+                        fullKeyboard(height: SessionLayout.keyboardHeight(width: proxy.size.width))
+                            .frame(maxHeight: .infinity, alignment: .bottom)
+                    }
                 } else if hasSideControls(proxy) {
-                    sideControls.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                    ZStack {
+                        lessonCard.frame(maxWidth: .infinity, maxHeight: .infinity)
+                        sideControls
+                            .frame(maxHeight: .infinity)
+                            .overlay(alignment: .bottom) {
+                                if !session.showsControls { KeyboardButton(session: session) }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                            .offset(x: proxy.safeAreaInsets.trailing - session.layoutInsets.right)
+                    }
                 } else {
-                    bar.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    VStack(spacing: 12) {
+                        lessonCard
+                        bar
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 }
             }
         }
         .animation(reduceMotion ? .easeOut(duration: 0.2) : .snappy(duration: 0.3), value: session.showsControls)
+        .animation(.easeOut(duration: 0.25), value: session.gestureLesson)
+        .sensoryFeedback(.success, trigger: session.gestureLesson) { $0 != nil && $1 != nil }
+        .onAppear(perform: session.desktopShown)
     }
 
-    private func hasSideControls(_ proxy: GeometryProxy) -> Bool {
+    private func fullKeyboard(height: CGFloat) -> some View {
+        VStack(spacing: 12) {
+            lessonCard
+            keyboard(halves: nil).frame(height: height)
+        }
+    }
+
+    private func splitKeyboard(_ halves: SessionLayout.KeyboardHalves) -> some View {
+        keyboard(halves: halves)
+            .overlay(alignment: .topLeading) {
+                lessonCard
+                    .frame(width: halves.right.minX - halves.left.maxX)
+                    .padding(.top, 12)
+                    .padding(.leading, halves.left.maxX)
+            }
+            .ignoresSafeArea()
+    }
+
+    @ViewBuilder private var lessonCard: some View {
+        if let lesson = session.gestureLesson {
+            GestureLessonCard(lesson: lesson, session: session).transition(.opacity)
+        }
+    }
+
+    private func keyboard(halves: SessionLayout.KeyboardHalves?) -> some View {
+        MacKeyboard(session: session, halves: halves, stickyModifiers: session.stickyModifiers)
+    }
+
+    private func hasSideControls(_ proxy: GeometryProxy) -> Bool { SessionLayout.hasSideControls(in: windowSize(proxy)) }
+
+    private func windowSize(_ proxy: GeometryProxy) -> CGSize {
         let insets = proxy.safeAreaInsets
-        return SessionLayout.hasSideControls(in: CGSize(
+        return CGSize(
             width: proxy.size.width + insets.leading + insets.trailing,
             height: proxy.size.height + insets.top + insets.bottom
-        ))
+        )
     }
 
     /// The controls come out of the handle.
@@ -40,11 +89,11 @@ struct SessionControls: View {
         VStack(spacing: 0) {
             if session.showsControls {
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: sizeClass == .regular ? 44 : 24) { actions(hasTrackpadSwitch: false) }
+                    HStack(spacing: sizeClass == .regular ? 44 : 24) { actions }
                         .labelStyle(.titleAndIcon)
-                    HStack(spacing: 24) { actions(hasTrackpadSwitch: false) }
+                    HStack(spacing: 24) { actions }
                         .labelStyle(.titleOnly)
-                    HStack(spacing: 36) { actions(hasTrackpadSwitch: false) }
+                    HStack(spacing: 36) { actions }
                         .labelStyle(.iconOnly)
                 }
                 .padding(.horizontal, 22)
@@ -52,13 +101,17 @@ struct SessionControls: View {
                 .transition(actionsTransition)
             }
             ControlsHandle(session: session, isVertical: false)
+                .frame(maxWidth: .infinity)
+                .overlay(alignment: .trailing) {
+                    if !session.showsControls { KeyboardButton(session: session).padding(.trailing, 20) }
+                }
         }
     }
 
     private var sideControls: some View {
         VStack(spacing: 8) {
             if session.showsControls {
-                actions(hasTrackpadSwitch: true)
+                actions
                     .labelStyle(.iconOnly)
                     .transition(actionsTransition)
             }
@@ -67,7 +120,5 @@ struct SessionControls: View {
         .frame(width: SessionLayout.sideWidth)
     }
 
-    private func actions(hasTrackpadSwitch: Bool) -> some View {
-        SessionActions(session: session, hasTrackpadSwitch: hasTrackpadSwitch, close: close)
-    }
+    private var actions: some View { SessionActions(session: session, close: close) }
 }

@@ -18,8 +18,6 @@ struct SessionView: View {
                 .ignoresSafeArea(.container)
                 .accessibilityHidden(true)
             if session.phase.showsDesktop {
-                TrackpadHint(session: session)
-                ScrollStrip(area: session.scrollStripArea)
                 SessionControls(session: session, close: close)
                 FileExchangeNotice(files: session.files, timing: session.timing)
                 if session.isStandardFallback { StandardModeNotice(timing: session.timing) }
@@ -53,9 +51,11 @@ struct SessionView: View {
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
         .defersSystemGestures(on: .all)
-        .onAppear(perform: ScreenWake.begin)
+        .onChange(of: session.phase.isFailed, initial: true) { _, isFailed in
+            if isFailed { ScreenWake.end(session.id) } else { ScreenWake.begin(session.id) }
+        }
         .onDisappear {
-            ScreenWake.end()
+            ScreenWake.end(session.id)
             session.disconnect()
         }
         .onChange(of: scenePhase) { previous, phase in

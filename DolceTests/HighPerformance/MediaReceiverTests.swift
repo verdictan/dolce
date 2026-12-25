@@ -124,6 +124,7 @@ final class MediaReceiverTests: XCTestCase {
         XCTAssertEqual(
             try nextReport(), ReceiverReport.requestKeyFrame(of: video.source, from: offer.video.source)
         )
+        XCTAssertEqual(try nextReport(), ReceiverReport.acknowledge(0, from: offer.video.source))
         uptime.advance(0.06)
         let report = try nextReport()
         XCTAssertEqual(report[8..<12], be32(Int(rateReport)))
@@ -138,6 +139,7 @@ final class MediaReceiverTests: XCTestCase {
         _ = try pictures.next()
         video.skipPacket()
         videoPeer.send(video.packet(singleUnit([2, 1, 0, 0], order: 4)))
+        XCTAssertEqual(try nextReport(after: rateReport), ReceiverReport.acknowledge(4, from: offer.video.source))
         uptime.advance(0.2)
         XCTAssertEqual(try nextReport(after: rateReport), request)
     }

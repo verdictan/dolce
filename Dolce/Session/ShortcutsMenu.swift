@@ -16,6 +16,7 @@ struct ShortcutsMenu: View {
                     isOn: $session.rightClicksWithPencilTap
                 )
             }
+            Button("Practice Gestures", systemImage: "hand.point.up.left", action: session.repeatGestureLessons)
             Button("Touch Gestures", systemImage: "hand.draw") { showsGestures = true }
             Button("Connection Details", systemImage: "gauge.with.dots.needle.50percent") { showsDetails = true }
         } label: {

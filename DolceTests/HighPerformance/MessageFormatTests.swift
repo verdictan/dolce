@@ -91,13 +91,14 @@ final class MessageFormatTests: XCTestCase {
 
 final class VirtualDisplayTests: XCTestCase {
     private func fitted(_ width: CGFloat, _ height: CGFloat) -> [Int] {
-        let display = VirtualDisplay(fitting: CGSize(width: width, height: height))
+        let display = VirtualDisplay(filling: CGSize(width: width, height: height))
         return [display.width, display.height]
     }
 
-    func testFitting() {
+    func testFilling() {
         XCTAssertEqual(fitted(2400, 1300), [2400, 1300])
-        XCTAssertEqual(fitted(1300, 2400), [2400, 1300], "portrait")
+        XCTAssertEqual(fitted(1300, 2400), [1600, 2954], "portrait with the minimum width")
+        XCTAssertEqual(fitted(4320, 7680), [2160, 3840], "portrait maximum")
         XCTAssertEqual(fitted(1200, 800), [1800, 1200], "minimum")
         XCTAssertEqual(fitted(7680, 4320), [3840, 2160], "maximum")
         XCTAssertEqual(fitted(2401, 1301), [2402, 1302], "even")
@@ -116,8 +117,8 @@ final class VirtualDisplayTests: XCTestCase {
         XCTAssertEqual(try (0..<2).map { _ in try reader.readUInt32() }, [3, 0])
         let millimetres = try (0..<2).map { _ in Float(bitPattern: try reader.readUInt32()) }
         XCTAssertEqual(millimetres[0], 369.4545, accuracy: 0.001)
-        XCTAssertEqual(millimetres[1], 207.8182, accuracy: 0.001)
-        XCTAssertEqual(try (0..<4).map { _ in try reader.readUInt32() }, [3840, 2160, 0, 7])
+        XCTAssertEqual(millimetres[1], 369.4545, accuracy: 0.001)
+        XCTAssertEqual(try (0..<4).map { _ in try reader.readUInt32() }, [3840, 3840, 0, 7])
         XCTAssertEqual(try reader.readUInt16(), 5)
         XCTAssertEqual(try (0..<4).map { _ in try reader.readUInt32() }, [3000, 1400, 1500, 700])
         XCTAssertEqual(Double(bitPattern: UInt64(try reader.readUInt32()) << 32 | UInt64(try reader.readUInt32())), 120)
