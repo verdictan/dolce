@@ -12,9 +12,9 @@
 - Regardez un Mac sans le contrôler avec le nouveau mode Affichage seul.
 - Enregistrez vos propres combinaisons de touches et choisissez un écran d’un Mac qui en a plusieurs.
 - Utilisez des raccourcis pour le Finder, Safari, Xcode, Final Cut Pro, Keynote et Terminal.
-- Essayez les gestes et le clavier avec un Mac de démonstration.
+- Apprenez les gestes et le clavier étape par étape sur un Mac de démonstration.
 - Protégez vos Mac avec Face ID et partagez la liste entre vos appareils avec iCloud.
 - Dolce parle maintenant espagnol, français, allemand, japonais et chinois simplifié.
-- Utilisez l’Apple Pencil pour pointer, cliquer et faire défiler.
+- Dessinez, cliquez et faites glisser avec l’Apple Pencil sur l’iPad.
 - La vidéo s’adapte à la vitesse de votre réseau, et Dolce se reconnecte quand le réseau revient.
-- De courts exercices montrent les gestes, et les détails de la connexion montrent la qualité de la session.
+- Les détails de la connexion montrent la qualité de la session.

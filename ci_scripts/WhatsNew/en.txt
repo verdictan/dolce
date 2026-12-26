@@ -12,9 +12,9 @@
 - Watch a Mac without control in the new View Only mode.
 - Save your own key combinations, and choose one display of a Mac with several.
 - Use shortcuts for the Finder, Safari, Xcode, Final Cut Pro, Keynote and Terminal.
-- Try the gestures and the keyboard with a demo Mac.
+- Learn the gestures and the keyboard step by step on a demo Mac.
 - Protect your Macs with Face ID, and share the list between your devices with iCloud.
 - Dolce now speaks Spanish, French, German, Japanese and Simplified Chinese.
-- Use Apple Pencil to point, click and scroll.
+- Draw, click and drag with Apple Pencil on iPad.
 - The video adapts to the speed of your network, and Dolce connects again when the network returns.
-- Short practice steps show the gestures, and Connection Details shows the quality of your session.
+- Connection Details shows the quality of your session.

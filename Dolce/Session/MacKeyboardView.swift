@@ -38,6 +38,7 @@ final class MacKeyboardView: UIView {
     private static let repeatDelay: TimeInterval = 0.4
     private static let repeatInterval: TimeInterval = 0.06
     private static let accentDelay: TimeInterval = 0.4
+    private static let labelMargin: CGFloat = 5
 
     private let session: RemoteSession
     var halves: SessionLayout.KeyboardHalves? { didSet { if halves != oldValue { endTouches() } } }
@@ -410,7 +411,10 @@ final class MacKeyboardView: UIView {
         if let text {
             let isCharacter = if case .character = key { true } else { false }
             let font = UIFont.systemFont(ofSize: isCharacter ? min(22, frame.height * 0.48) : 13, weight: isCharacter ? .regular : .medium)
-            let string = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: color])
+            let fullWidth = text.size(withAttributes: [.font: font]).width
+            let fit = min(1, (frame.width - 2 * Self.labelMargin) / fullWidth)
+            let fittedFont = isCharacter ? font : font.withSize(font.pointSize * fit)
+            let string = NSAttributedString(string: text, attributes: [.font: fittedFont, .foregroundColor: color])
             let size = string.size()
             return string.draw(at: CGPoint(x: frame.midX - size.width / 2, y: frame.midY - size.height / 2))
         }
